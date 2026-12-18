@@ -1,7 +1,7 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { BoardSnapshot } from '@studio/shared';
 import { buildApp } from './app';
 import { openDb, type Db } from './db';
@@ -14,11 +14,13 @@ const INVALID = { text: 'not json', tokens: 5 };
 let path: string;
 let db: Db;
 let enqueued: string[];
-let answers: (typeof VALID)[];
+let answers: (typeof VALID | Error)[];
 let gate: Promise<void>;
 const llm: LlmClient = async () => {
   await gate;
-  return answers.shift() ?? VALID;
+  const next = answers.shift() ?? VALID;
+  if (next instanceof Error) throw next;
+  return next;
 };
 const app = (withLlm = true) =>
   buildApp({ db, llm: withLlm ? llm : null, generation: { enqueue: (id) => enqueued.push(id) } });
@@ -94,6 +96,28 @@ describe('scenes', () => {
     expect(res.statusCode).toBe(400);
   });
 
+  test('scene text over 20 000 characters is a 400', async () => {
+    const text = 'x'.repeat(20_001);
+    const res = await app().inject({ method: 'POST', url: '/api/scenes', payload: { text } });
+    expect(res.statusCode).toBe(400);
+  });
+
+  test('an unexpected error keeps the attempts made, logs, and shows no internals', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    answers = [INVALID, new Error('SQLITE_BUSY: database is locked')];
+    try {
+      const failed = await splitScene(app());
+      expect(failed.scene?.split).toMatchObject({
+        status: 'failed',
+        failure: 'Split failed unexpectedly — try again',
+        attempts: [{ n: 1, errors: ['Response is not valid JSON'] }],
+      });
+      expect(log).toHaveBeenCalled();
+    } finally {
+      log.mockRestore();
+    }
+  });
+
   test('a failed split can be tried again', async () => {
     answers = [INVALID, INVALID, INVALID];
     const a = app();
@@ -138,6 +162,17 @@ describe('generation and edits', () => {
     });
     expect(res.statusCode).toBe(409);
     expect(res.json()).toEqual({ message: 'Editing is available after generation finishes' });
+  });
+
+  test('a line of only spaces is a 400', async () => {
+    const a = app();
+    const shot = (await splitScene(a)).shots.find((s) => s.line)!;
+    const res = await a.inject({
+      method: 'PATCH',
+      url: `/api/shots/${shot.id}`,
+      payload: { baseVersion: 1, action: shot.action, line: { ...shot.line, text: '   ' } },
+    });
+    expect(res.statusCode).toBe(400);
   });
 
   test('approving a take made before the last edit is a 400', async () => {

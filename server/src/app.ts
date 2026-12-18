@@ -1,17 +1,19 @@
 import Fastify from 'fastify';
 import { z } from 'zod';
-import type { Attempt } from '@studio/shared';
+import { ShotSchema, type Attempt } from '@studio/shared';
 import { approve, editShot, getSnapshot, type Result } from './board';
 import type { Db } from './db';
 import type { LlmClient } from './llm/gemini';
 import { splitScene } from './split';
 
-const SceneBody = z.object({ text: z.string().trim().min(1, 'Scene text is empty') });
+const SceneBody = z.object({
+  text: z.string().trim().min(1, 'Scene text is empty').max(20_000, 'Scene text is too long'),
+});
 const GenerateBody = z.object({ shotIds: z.array(z.string()), mode: z.enum(['all', 'one']) });
 const EditBody = z.object({
   baseVersion: z.int(),
   action: z.string(),
-  line: z.object({ speaker: z.string(), text: z.string().min(1) }).nullable(),
+  line: ShotSchema.shape.line,
 });
 const ApproveBody = z.object({ takeId: z.string() });
 
@@ -42,8 +44,11 @@ export function buildApp(deps: {
 
   /** Runs in the background; progress and the outcome are written to the scene (polled by the board). */
   function runSplit(sceneId: string, sceneText: string, client: LlmClient) {
-    const progress = (attempts: Attempt[], currentAttempt: number) =>
+    let made: Attempt[] = [];
+    const progress = (attempts: Attempt[], currentAttempt: number) => {
+      made = attempts;
       db.setSplit(sceneId, { status: 'running', attempts, failure: null, currentAttempt });
+    };
     progress([], 1);
     splitScene({ llm: client, now }, { sceneText, characters: db.listCharacters() }, progress)
       .then((result) => {
@@ -67,12 +72,13 @@ export function buildApp(deps: {
         }
       })
       .catch((err) => {
-        app.log.error(err);
+        // Keep the attempts already paid for (ADR-019); internals go to the log, not to Anya.
+        console.error('split failed', err);
         db.setSplit(sceneId, {
           status: 'failed',
-          attempts: [],
-          failure: `Split failed: ${(err as Error).message}`,
-          currentAttempt: 0,
+          attempts: made,
+          failure: 'Split failed unexpectedly — try again',
+          currentAttempt: made.length,
         });
       });
   }
