@@ -81,6 +81,11 @@ export function SplitStatus({ scene, llmConfigured }: Props) {
           No NAME: line dialogue found — dialogue check skipped
         </Typography>
       )}
+      {scene.split.dialogueCheck === 'unreadable' && (
+        <Typography variant="body2" sx={{ mt: 1 }}>
+          A speaker line is not in NAME: format — dialogue check skipped
+        </Typography>
+      )}
       {earlier(attempts.slice(0, -1))}
     </Alert>
   );

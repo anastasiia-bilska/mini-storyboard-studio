@@ -133,12 +133,22 @@ describe('splitScene', () => {
       });
     });
 
-    test('a scene with a speaker line the parser cannot read is split without the check', async () => {
+    test('a character speaking in a format the parser cannot read: split without the check, with its own reason', async () => {
       const { llm } = fakeLlm([reply([{ ...SHOT, line: { speaker: 'claire', text: 'Sit.' } }])]);
       expect(await run(llm, [], 'CLAIRE: Sit.\n\nMaya: Hi.')).toMatchObject({
         ok: true,
-        dialogueCheck: 'skipped',
+        dialogueCheck: 'unreadable',
       });
+    });
+
+    test('a stray label such as "Time: 8pm" does not switch the check off', async () => {
+      const { llm, calls } = fakeLlm([
+        reply([{ ...SHOT, line: { speaker: 'claire', text: 'Sit.' } }]),
+        reply([{ ...SHOT, line: { speaker: 'claire', text: 'Sit down now.' } }]),
+      ]);
+      const result = await run(llm, [], 'CLAIRE: Sit down now.\n\nTime: 8pm. Rain.');
+      expect(result).toMatchObject({ ok: true, dialogueCheck: 'ok' });
+      expect(calls).toHaveLength(2);
     });
 
     test('a shortened line goes back to the model with the first difference, then succeeds', async () => {

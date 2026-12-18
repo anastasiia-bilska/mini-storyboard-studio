@@ -58,7 +58,10 @@ export function readShotDraft(shotId: string): ShotDraft | null {
   if (raw === null) return null;
   try {
     const d = JSON.parse(raw);
-    return Number.isInteger(d?.baseVersion) && typeof d.action === 'string' ? d : null;
+    const line = d?.line;
+    const lineOk =
+      line === null || (typeof line?.speaker === 'string' && typeof line.text === 'string');
+    return Number.isInteger(d?.baseVersion) && typeof d.action === 'string' && lineOk ? d : null;
   } catch {
     return null;
   }

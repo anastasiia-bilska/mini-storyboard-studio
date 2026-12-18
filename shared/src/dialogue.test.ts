@@ -111,16 +111,58 @@ describe('parseDialogue: formats the review found (C1, I1, I3)', () => {
   });
 });
 
+const IDS = ['claire', 'maya'];
+
 describe('hasUnparsedCues', () => {
   test('is false for the assignment scene and for plain transitions', () => {
-    expect(hasUnparsedCues(EXAMPLE_SCENE)).toBe(false);
-    expect(hasUnparsedCues('CLAIRE: Sit.\n\nCUT TO:\n\nMAYA: No.')).toBe(false);
+    expect(hasUnparsedCues(EXAMPLE_SCENE, IDS)).toBe(false);
+    expect(hasUnparsedCues('CLAIRE: Sit.\n\nCUT TO:\n\nMAYA: No.', IDS)).toBe(false);
   });
 
-  test('is true when a speaker line is written in a way the parser does not read', () => {
-    expect(hasUnparsedCues('CLAIRE: Sit.\n\nMaya: Hi.')).toBe(true);
-    expect(hasUnparsedCues('CLAIRE: Sit.\nMaya: Hi.')).toBe(true);
-    expect(hasUnparsedCues('CLAIRE:Sit.')).toBe(true);
+  test('is true when a character speaks in a way the parser does not read', () => {
+    expect(hasUnparsedCues('CLAIRE: Sit.\n\nMaya: Hi.', IDS)).toBe(true);
+    expect(hasUnparsedCues('CLAIRE: Sit.\nMaya: Hi.', IDS)).toBe(true);
+    expect(hasUnparsedCues('CLAIRE:Sit.', IDS)).toBe(true);
+    expect(hasUnparsedCues('Maya (V.O.): Hi.', IDS)).toBe(true);
+  });
+
+  test('a label that is not a character (Time: 8pm) is not a speaker line', () => {
+    expect(hasUnparsedCues('CLAIRE: Sit.\n\nTime: 8pm. Rain.', IDS)).toBe(false);
+    expect(hasUnparsedCues('CLAIRE: Sit.\n\nNote to self: call.', IDS)).toBe(false);
+  });
+});
+
+describe('parseDialogue: more headings and transitions (review round 4)', () => {
+  test.each([
+    'FADE IN:',
+    'FADE OUT:',
+    'FADE TO BLACK:',
+    'MOMENTS LATER:',
+    'CONTINUOUS:',
+    'SMASH CUT:',
+    'FLASHBACK:',
+    'MONTAGE:',
+  ])('%s above the next heading is not a speaker line', (heading) => {
+    // Written without a blank line, the heading would otherwise read as a speaker with the next line as text.
+    expect(parseDialogue(`${heading}\nINT. KITCHEN - DAY\n\nCLAIRE: Sit.`)).toEqual([
+      { speaker: 'claire', text: 'Sit.' },
+    ]);
+  });
+
+  test('a transition with text on the same line is not a speaker line', () => {
+    expect(parseDialogue('FADE OUT: Fin.\n\nCLAIRE: Sit.')).toEqual([
+      { speaker: 'claire', text: 'Sit.' },
+    ]);
+  });
+});
+
+describe('parser speed', () => {
+  test('a very long run of spaces does not stall it', () => {
+    const evil = 'A' + ' '.repeat(20_000) + '(';
+    const started = performance.now();
+    parseDialogue(evil);
+    hasUnparsedCues(evil, IDS);
+    expect(performance.now() - started).toBeLessThan(200);
   });
 });
 

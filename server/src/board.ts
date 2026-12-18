@@ -20,7 +20,8 @@ export const shotStatus = (takes: Take[], version: number): ShotStatus =>
 
 /** "INT. ROOFTOP RESTAURANT — EVENING" → "Rooftop restaurant"; nothing usable → "Untitled scene · date" (ADR-010). */
 export function sceneTitle(text: string, createdAt: number): string {
-  const first = text.split('\n').find((l) => l.trim()) ?? '';
+  // A line ending in a colon is a transition (`FADE IN:`), never the heading.
+  const first = text.split('\n').find((l) => l.trim() && !l.trim().endsWith(':')) ?? '';
   const heading = first
     .replace(/^\s*(INT\.?\/EXT|INT|EXT|I\/E)\b\.?/, '')
     .split(/\s+[—–-]\s+/)[0]

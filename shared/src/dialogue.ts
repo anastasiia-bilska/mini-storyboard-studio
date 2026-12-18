@@ -5,13 +5,15 @@ export type DialogueLine = { speaker: string; text: string };
 
 // Only the `NAME: text` format is parsed; anything else is not dialogue (ADR-017).
 // The name may be followed by a parenthetical: `MAYA (V.O.): …`.
-const NAME = String.raw`[A-Z][A-Z .'-]*?`;
-const PAREN = String.raw`(?:\s*\([^)]*\))?`;
+// Written so that a name never ends in a space and spaces are never matched twice: linear time.
+const NAME = String.raw`[A-Z][A-Z.'-]*(?: +[A-Z.'-]+)*`;
+const PAREN = String.raw`[ \t]*(?:\([^)\n]*\)[ \t]*)?`;
 const LINE = new RegExp(String.raw`^(${NAME})${PAREN}:\s([\s\S]*)$`);
 // A paragraph ends at a blank line or where the next speaker line starts.
 const PARAGRAPH_BREAK = new RegExp(String.raw`\n\s*\n|\n(?=${NAME}${PAREN}:\s)`);
 // Headings, transitions and captions share the look of a speaker line but are not dialogue.
-const NOT_A_SPEAKER = /^(?:INT|EXT)\b|\bTO$|^(?:SUPER|LATER|TITLE|CHYRON|NOTE)$/;
+const NOT_A_SPEAKER =
+  /^(?:INT|EXT)\b|\bTO$|^(?:FADE|DISSOLVE|SMASH|MATCH|JUMP|CUT|WIPE)\b|^(?:SUPER|LATER|MOMENTS LATER|CONTINUOUS|TITLE|CHYRON|NOTE|FLASHBACK|MONTAGE)$/;
 
 const paragraphs = (sceneText: string) =>
   sceneText
@@ -29,13 +31,17 @@ export function parseDialogue(sceneText: string): DialogueLine[] {
 }
 
 const STRICT_START = new RegExp(String.raw`^${NAME}${PAREN}:(?:\s|$)`);
-const LOOSE_START = /^[A-Z][a-zA-Z'-]*(?:\s[A-Z][a-zA-Z'-]*)?\s*(?:\([^)]*\))?:/;
+const LOOSE_LABEL = /^([A-Z][a-zA-Z'-]*(?: [A-Z][a-zA-Z'-]*)?)[ \t]*(?:\([^)\n]*\)[ \t]*)?:/;
 
-/** A line that looks like a speaker line (`Maya: Hi.`, `CLAIRE:Sit.`) but is not in the parsed format. */
-export const hasUnparsedCues = (sceneText: string): boolean =>
+/**
+ * A character speaks in a line that is not in the parsed format (`Maya: Hi.`, `CLAIRE:Sit.`).
+ * Only a label that is a known character counts: `Time: 8pm` is just text.
+ */
+export const hasUnparsedCues = (sceneText: string, characterIds: string[]): boolean =>
   sceneText.split('\n').some((line) => {
     const l = line.trim();
-    return LOOSE_START.test(l) && !STRICT_START.test(l);
+    const label = LOOSE_LABEL.exec(l)?.[1].toLowerCase();
+    return label !== undefined && characterIds.includes(label) && !STRICT_START.test(l);
   });
 
 // Lower case, one kind of apostrophe, no brackets or punctuation except an apostrophe inside a word.

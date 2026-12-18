@@ -213,6 +213,11 @@ describe('scene list (ADR-010)', () => {
     expect(titles(db)).toEqual(['Harbour', 'Rooftop restaurant', 'Scene text']);
   });
 
+  test('a leading transition such as FADE IN: is not the title', () => {
+    db.createScene('FADE IN:\n\nINT. ROOFTOP RESTAURANT — EVENING\n\nMAYA waits.', 2000);
+    expect(titles(db)).toEqual(['Rooftop restaurant', 'Scene text']);
+  });
+
   test('a scene without a usable first line is Untitled with its date', () => {
     db.createScene('INT. \n\nCLAIRE: Hi.', DAY);
     expect(titles(db)[0]).toBe('Untitled scene · 2026-12-18');

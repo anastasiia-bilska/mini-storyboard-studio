@@ -3,6 +3,7 @@ import {
   compareDialogue,
   hasUnparsedCues,
   parseDialogue,
+  type DialogueCheck,
   type DialogueLine,
   MAX_SPLIT_ATTEMPTS,
   validateShots,
@@ -14,7 +15,7 @@ import { LlmCallError, type LlmClient, type LlmMessage } from './llm/gemini';
 import { buildCorrectionPrompt, buildScenePrompt, buildSystemPrompt } from './llm/prompt';
 
 type SplitResult =
-  | { ok: true; shots: LlmShot[]; attempts: Attempt[]; dialogueCheck: 'ok' | 'skipped' }
+  | { ok: true; shots: LlmShot[]; attempts: Attempt[]; dialogueCheck: DialogueCheck }
   | { ok: false; attempts: Attempt[]; failure: string };
 
 /** `shots.0.duration` → `Shot 1: duration`: the model sees shots numbered from 1. */
@@ -59,7 +60,8 @@ export async function splitScene(
   const system = buildSystemPrompt(input.characters);
   const characterIds = input.characters.map((c) => c.id);
   // A speaker line in a format the parser cannot read would count as extra words: skip the check.
-  const dialogue = hasUnparsedCues(input.sceneText) ? [] : parseDialogue(input.sceneText);
+  const unreadable = hasUnparsedCues(input.sceneText, characterIds);
+  const dialogue = unreadable ? [] : parseDialogue(input.sceneText);
   const messages: LlmMessage[] = [{ role: 'user', text: buildScenePrompt(input.sceneText) }];
   const attempts: Attempt[] = [];
 
@@ -78,7 +80,7 @@ export async function splitScene(
     const errors = 'errors' in result ? result.errors : [];
     attempts.push({ n, errors, tokens: reply.tokens, ms: deps.now() - started });
     if ('shots' in result) {
-      const dialogueCheck = dialogue.length ? 'ok' : 'skipped';
+      const dialogueCheck = unreadable ? 'unreadable' : dialogue.length ? 'ok' : 'skipped';
       return { ok: true, shots: result.shots, attempts, dialogueCheck };
     }
     messages.push(

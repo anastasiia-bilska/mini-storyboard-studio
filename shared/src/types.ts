@@ -15,6 +15,9 @@ export type Take = {
   finishedAt: number | null;
 };
 
+// ok: checked; skipped: no `NAME:` dialogue in the scene; unreadable: a character speaks in another format.
+export type DialogueCheck = 'ok' | 'skipped' | 'unreadable';
+
 export type Attempt = { n: number; errors: string[]; tokens: number | null; ms: number };
 
 export type SplitRecord = {
@@ -22,7 +25,7 @@ export type SplitRecord = {
   attempts: Attempt[];
   failure: string | null;
   currentAttempt: number;
-  dialogueCheck?: 'ok' | 'skipped'; // level 1 (ADR-017)
+  dialogueCheck?: DialogueCheck; // level 1 (ADR-017)
 };
 
 export type Shot = Omit<LlmShot, 'title' | 'shot_type' | 'setting'> & {

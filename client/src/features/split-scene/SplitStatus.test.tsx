@@ -97,6 +97,14 @@ describe('SplitStatus', () => {
     expect(screen.getByText('No NAME: line dialogue found — dialogue check skipped')).toBeTruthy();
   });
 
+  test('a split skipped because of an unreadable speaker line names that reason', () => {
+    show(scene({ status: 'done', attempts: [attempt(1, [])], dialogueCheck: 'unreadable' }));
+    expect(
+      screen.getByText('A speaker line is not in NAME: format — dialogue check skipped'),
+    ).toBeTruthy();
+    expect(screen.queryByText(/No NAME: line dialogue found/)).toBeNull();
+  });
+
   test('a checked split shows no dialogue note', () => {
     show(scene({ status: 'done', attempts: [attempt(1, [])], dialogueCheck: 'ok' }));
     expect(screen.queryByText(/dialogue check skipped/)).toBeNull();

@@ -4,6 +4,7 @@ import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import {
   CHARACTERS,
+  type DialogueCheck,
   type LlmShot,
   type Shot,
   type SplitRecord,
@@ -144,7 +145,7 @@ export function openDb(path: string) {
         failure: (r.split_failure as string | null) ?? null,
         currentAttempt: r.current_attempt as number,
       };
-      if (r.dialogue_check) split.dialogueCheck = r.dialogue_check as 'ok' | 'skipped';
+      if (r.dialogue_check) split.dialogueCheck = r.dialogue_check as DialogueCheck;
       return { id: r.id as string, text: r.text as string, split };
     },
 
