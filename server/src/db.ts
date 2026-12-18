@@ -1,0 +1,235 @@
+import { randomUUID } from 'node:crypto';
+import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import {
+  CHARACTERS,
+  type LlmShot,
+  type Shot,
+  type SplitRecord,
+  type Take,
+  type TakeStatus,
+} from '@studio/shared';
+
+// The only module that touches SQLite (ADR-011).
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS characters (id TEXT PRIMARY KEY, name TEXT NOT NULL, look TEXT NOT NULL, outfit TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS scenes (
+  id TEXT PRIMARY KEY, text TEXT NOT NULL, created_at INTEGER NOT NULL,
+  split_status TEXT NOT NULL, attempts TEXT NOT NULL DEFAULT '[]', split_failure TEXT,
+  current_attempt INTEGER NOT NULL DEFAULT 0, dialogue_check TEXT
+);
+CREATE TABLE IF NOT EXISTS shots (
+  id TEXT PRIMARY KEY, scene_id TEXT NOT NULL REFERENCES scenes(id), n INTEGER NOT NULL,
+  duration REAL NOT NULL, characters TEXT NOT NULL, extras TEXT NOT NULL, action TEXT NOT NULL, line TEXT,
+  version INTEGER NOT NULL DEFAULT 1, approved_take_id TEXT,
+  title TEXT, shot_type TEXT, setting TEXT
+);
+CREATE TABLE IF NOT EXISTS takes (
+  seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, shot_id TEXT NOT NULL REFERENCES shots(id),
+  shot_version INTEGER NOT NULL, status TEXT NOT NULL, image_url TEXT, error TEXT,
+  queued_at INTEGER NOT NULL, started_at INTEGER, finished_at INTEGER
+);`;
+
+type Row = Record<string, unknown>;
+export type Character = (typeof CHARACTERS)[number];
+export type TakePatch = Partial<
+  Pick<Take, 'status' | 'imageUrl' | 'error' | 'startedAt' | 'finishedAt'>
+>;
+
+const toShot = (r: Row): Shot => ({
+  id: r.id as string,
+  sceneId: r.scene_id as string,
+  n: r.n as number,
+  duration: r.duration as number,
+  characters: JSON.parse(r.characters as string),
+  extras: JSON.parse(r.extras as string),
+  action: r.action as string,
+  line: r.line === null ? null : JSON.parse(r.line as string),
+  version: r.version as number,
+  approvedTakeId: (r.approved_take_id as string | null) ?? null,
+  title: (r.title as string | null) ?? null,
+  shotType: (r.shot_type as string | null) ?? null,
+  setting: (r.setting as string | null) ?? null,
+});
+
+const toTake = (r: Row): Take => ({
+  id: r.id as string,
+  shotId: r.shot_id as string,
+  shotVersion: r.shot_version as number,
+  status: r.status as TakeStatus,
+  imageUrl: (r.image_url as string | null) ?? null,
+  error: (r.error as string | null) ?? null,
+  queuedAt: r.queued_at as number,
+  startedAt: (r.started_at as number | null) ?? null,
+  finishedAt: (r.finished_at as number | null) ?? null,
+});
+
+export function openDb(path: string) {
+  mkdirSync(dirname(path), { recursive: true });
+  const sql = new DatabaseSync(path);
+  sql.exec(SCHEMA);
+  const seed = sql.prepare(
+    'INSERT OR IGNORE INTO characters (id, name, look, outfit) VALUES (?, ?, ?, ?)',
+  );
+  for (const c of CHARACTERS) seed.run(c.id, c.name, c.look, c.outfit);
+
+  const tx = <T>(fn: () => T): T => {
+    sql.exec('BEGIN');
+    try {
+      const result = fn();
+      sql.exec('COMMIT');
+      return result;
+    } catch (err) {
+      sql.exec('ROLLBACK');
+      throw err;
+    }
+  };
+
+  const db = {
+    tx,
+
+    createScene(text: string, now: number): string {
+      const id = randomUUID();
+      sql
+        .prepare(
+          "INSERT INTO scenes (id, text, created_at, split_status) VALUES (?, ?, ?, 'running')",
+        )
+        .run(id, text, now);
+      return id;
+    },
+
+    setSplit(sceneId: string, split: SplitRecord) {
+      sql
+        .prepare(
+          'UPDATE scenes SET split_status = ?, attempts = ?, split_failure = ?, current_attempt = ?, dialogue_check = ? WHERE id = ?',
+        )
+        .run(
+          split.status,
+          JSON.stringify(split.attempts),
+          split.failure,
+          split.currentAttempt,
+          split.dialogueCheck ?? null,
+          sceneId,
+        );
+    },
+
+    getScene(id: string): { id: string; text: string; split: SplitRecord } | null {
+      const r = sql.prepare('SELECT * FROM scenes WHERE id = ?').get(id);
+      if (!r) return null;
+      const split: SplitRecord = {
+        status: r.split_status as SplitRecord['status'],
+        attempts: JSON.parse(r.attempts as string),
+        failure: (r.split_failure as string | null) ?? null,
+        currentAttempt: r.current_attempt as number,
+      };
+      if (r.dialogue_check) split.dialogueCheck = r.dialogue_check as 'ok' | 'skipped';
+      return { id: r.id as string, text: r.text as string, split };
+    },
+
+    listScenes(): { id: string; text: string; shots: number; approved: number }[] {
+      return sql
+        .prepare(
+          `SELECT s.id, s.text, COUNT(sh.id) AS shots, COUNT(sh.approved_take_id) AS approved
+           FROM scenes s LEFT JOIN shots sh ON sh.scene_id = s.id
+           GROUP BY s.id ORDER BY s.created_at DESC, s.rowid DESC`,
+        )
+        .all() as { id: string; text: string; shots: number; approved: number }[];
+    },
+
+    insertShots(sceneId: string, shots: LlmShot[]) {
+      const insert = sql.prepare(
+        'INSERT INTO shots (id, scene_id, n, duration, characters, extras, action, line) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      );
+      tx(() => {
+        for (const s of shots) {
+          insert.run(
+            randomUUID(),
+            sceneId,
+            s.n,
+            s.duration,
+            JSON.stringify(s.characters),
+            JSON.stringify(s.extras),
+            s.action,
+            s.line === null ? null : JSON.stringify(s.line),
+          );
+        }
+      });
+    },
+
+    listCharacters(): Character[] {
+      return sql
+        .prepare('SELECT id, name, look, outfit FROM characters ORDER BY rowid')
+        .all() as Character[];
+    },
+
+    listShots(sceneId: string): Shot[] {
+      return sql
+        .prepare('SELECT * FROM shots WHERE scene_id = ? ORDER BY n')
+        .all(sceneId)
+        .map(toShot);
+    },
+
+    getShot(id: string): Shot | null {
+      const r = sql.prepare('SELECT * FROM shots WHERE id = ?').get(id);
+      return r ? toShot(r) : null;
+    },
+
+    /** Takes of one shot, oldest first (FIFO by seq). */
+    listTakes(shotId: string): Take[] {
+      return sql
+        .prepare('SELECT * FROM takes WHERE shot_id = ? ORDER BY seq')
+        .all(shotId)
+        .map(toTake);
+    },
+
+    insertTake(shotId: string, shotVersion: number, now: number): Take {
+      const id = randomUUID();
+      sql
+        .prepare(
+          "INSERT INTO takes (id, shot_id, shot_version, status, queued_at) VALUES (?, ?, ?, 'queued', ?)",
+        )
+        .run(id, shotId, shotVersion, now);
+      return toTake(sql.prepare('SELECT * FROM takes WHERE id = ?').get(id)!);
+    },
+
+    setTakeStatus(takeId: string, patch: TakePatch) {
+      const cols = {
+        status: 'status',
+        imageUrl: 'image_url',
+        error: 'error',
+        startedAt: 'started_at',
+        finishedAt: 'finished_at',
+      } as const;
+      const keys = Object.keys(patch) as (keyof TakePatch)[];
+      if (keys.length === 0) return;
+      sql
+        .prepare(`UPDATE takes SET ${keys.map((k) => `${cols[k]} = ?`).join(', ')} WHERE id = ?`)
+        .run(...keys.map((k) => patch[k] ?? null), takeId);
+    },
+
+    updateShot(id: string, fields: { action: string; line: LlmShot['line']; version: number }) {
+      sql
+        .prepare(
+          'UPDATE shots SET action = ?, line = ?, version = ?, approved_take_id = NULL WHERE id = ?',
+        )
+        .run(
+          fields.action,
+          fields.line === null ? null : JSON.stringify(fields.line),
+          fields.version,
+          id,
+        );
+    },
+
+    setApproval(shotId: string, takeId: string | null) {
+      sql.prepare('UPDATE shots SET approved_take_id = ? WHERE id = ?').run(takeId, shotId);
+    },
+
+    close() {
+      sql.close();
+    },
+  };
+  return db;
+}
+
+export type Db = ReturnType<typeof openDb>;
