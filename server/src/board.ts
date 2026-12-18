@@ -1,4 +1,5 @@
 import {
+  STALE_DRAFT_MESSAGE,
   validateShotEdit,
   type BoardSnapshot,
   type LlmShot,
@@ -64,7 +65,7 @@ export function editShot(
       return { ok: false, code: 409, message: 'Editing is available after generation finishes' };
     }
     if (input.baseVersion !== shot.version)
-      return { ok: false, code: 409, message: 'Shot changed since this draft' };
+      return { ok: false, code: 409, message: STALE_DRAFT_MESSAGE };
     if (!input.action) return { ok: false, code: 400, message: 'Action is required' };
     const issues = validateShotEdit(input, shot);
     if (issues.length)

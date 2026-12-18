@@ -2,6 +2,7 @@ import { Chip, List, ListItem, ListItemButton, Stack, Typography } from '@mui/ma
 import type { ShotView } from '@studio/shared';
 import { ShotStatusText, shotTitle } from '../../entities/shot';
 import { TakeThumb } from '../../entities/take';
+import { useDraftedShotIds } from '../../shared/lib';
 
 type Props = {
   shots: ShotView[];
@@ -10,6 +11,7 @@ type Props = {
 };
 
 export function ShotList({ shots, selectedId, onSelect }: Props) {
+  const drafted = useDraftedShotIds();
   return (
     <List component="ul" disablePadding>
       {shots.map((shot) => (
@@ -22,7 +24,7 @@ export function ShotList({ shots, selectedId, onSelect }: Props) {
             onClick={() => onSelect(shot.id)}
           >
             <TakeThumb shot={shot} />
-            <Stack spacing={0.25} sx={{ flexGrow: 1 }}>
+            <Stack spacing={0.25} sx={{ flexGrow: 1, minWidth: 0 }}>
               <Typography component="span" sx={{ fontWeight: 500 }}>
                 {`Shot ${shot.n}`}
               </Typography>{' '}
@@ -35,6 +37,14 @@ export function ShotList({ shots, selectedId, onSelect }: Props) {
                 {shotTitle(shot)}
               </Typography>
             </Stack>
+            {drafted.has(shot.id) && (
+              <Chip
+                label="Unsaved draft"
+                size="small"
+                variant="outlined"
+                sx={{ flexShrink: 0, ml: 1 }}
+              />
+            )}
             {shot.approvedTakeId && <Chip label="Approved" size="small" color="success" />}
           </ListItemButton>
         </ListItem>

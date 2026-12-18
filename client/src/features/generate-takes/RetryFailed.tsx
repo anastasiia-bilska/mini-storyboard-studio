@@ -12,6 +12,7 @@ export function RetryFailed({ shots, refresh }: Props) {
     <>
       <Button
         variant="outlined"
+        sx={{ whiteSpace: 'nowrap' }}
         disabled={busy || failed.length === 0}
         onClick={() =>
           run(async () => {

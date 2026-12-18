@@ -1,5 +1,7 @@
 import type { Attempt } from './types';
 
+export const STALE_DRAFT_MESSAGE = 'Shot changed since this draft';
+
 export const MAX_SPLIT_ATTEMPTS = 3; // first call + 2 corrections (ADR-014)
 
 export function formatAttemptSummary(attempts: Attempt[]): string {
