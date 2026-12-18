@@ -139,6 +139,14 @@ describe('getSnapshot', () => {
     expect(db.listShots(other).map((s) => s.n)).toEqual([1, 2, 3]);
   });
 
+  test('after an edit the status counts only takes of the current version', () => {
+    doneTake();
+    editShot(db, shotId, edit({ action: 'Claire stands' }));
+    expect(view().status).toBe('not_started');
+    doneTake(2);
+    expect(view().status).toBe('done');
+  });
+
   test('survives closing and reopening the same file', () => {
     approve(db, shotId, doneTake().id);
     const before = getSnapshot(db, sceneId, true);

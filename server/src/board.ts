@@ -11,8 +11,9 @@ export type Result = { ok: true } | { ok: false; code: 409 | 400; message: strin
 
 const ACTIVE = new Set(['queued', 'generating']);
 
-/** Status of the latest take, or not_started (ADR-016). Takes are oldest first. */
-export const shotStatus = (takes: Take[]): ShotStatus => takes.at(-1)?.status ?? 'not_started';
+/** Status of the latest take of the current version, or not_started (ADR-016, ADR-027). */
+export const shotStatus = (takes: Take[], version: number): ShotStatus =>
+  takes.filter((t) => t.shotVersion === version).at(-1)?.status ?? 'not_started';
 
 export function getSnapshot(db: Db, sceneId: string | null, llmConfigured: boolean): BoardSnapshot {
   const scenes = db.listScenes().map((s) => ({
@@ -27,7 +28,7 @@ export function getSnapshot(db: Db, sceneId: string | null, llmConfigured: boole
         const takes = db.listTakes(shot.id);
         return {
           ...shot,
-          status: shotStatus(takes),
+          status: shotStatus(takes, shot.version),
           takes: takes.map((t) => ({ ...t, beforeEdit: t.shotVersion !== shot.version })),
         };
       })
