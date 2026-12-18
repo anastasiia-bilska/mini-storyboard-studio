@@ -141,19 +141,20 @@ export function openDb(path: string) {
       const insert = sql.prepare(
         'INSERT INTO shots (id, scene_id, n, duration, characters, extras, action, line) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
       );
+      // Numbered by position: the model's `n` can repeat or skip.
       tx(() => {
-        for (const s of shots) {
+        shots.forEach((s, i) => {
           insert.run(
             randomUUID(),
             sceneId,
-            s.n,
+            i + 1,
             s.duration,
             JSON.stringify(s.characters),
             JSON.stringify(s.extras),
             s.action,
             s.line === null ? null : JSON.stringify(s.line),
           );
-        }
+        });
       });
     },
 

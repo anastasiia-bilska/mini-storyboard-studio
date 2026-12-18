@@ -46,8 +46,13 @@ export function getSnapshot(db: Db, sceneId: string | null, llmConfigured: boole
 export function editShot(
   db: Db,
   shotId: string,
-  input: { baseVersion: number; action: string; line: LlmShot['line'] },
+  draft: { baseVersion: number; action: string; line: LlmShot['line'] },
 ): Result {
+  const input = {
+    ...draft,
+    action: draft.action.trim(),
+    line: draft.line && { ...draft.line, text: draft.line.text.trim() },
+  };
   // Checks and write in one transaction (ADR-003): the UI lock is only a hint.
   return db.tx(() => {
     const shot = db.getShot(shotId);
@@ -57,7 +62,7 @@ export function editShot(
     }
     if (input.baseVersion !== shot.version)
       return { ok: false, code: 409, message: 'Shot changed since this draft' };
-    if (!input.action.trim()) return { ok: false, code: 400, message: 'Action is required' };
+    if (!input.action) return { ok: false, code: 400, message: 'Action is required' };
     const issues = validateShotEdit(input, shot);
     if (issues.length)
       return { ok: false, code: 400, message: issues.map((i) => i.message).join('; ') };

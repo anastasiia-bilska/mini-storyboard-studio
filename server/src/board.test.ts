@@ -82,6 +82,12 @@ describe('editShot', () => {
     });
   });
 
+  test('spaces around the text are trimmed and are not a change', () => {
+    const line = { speaker: 'claire', text: ` ${SHOT.line!.text} ` };
+    expect(editShot(db, shotId, edit({ action: `${SHOT.action}  `, line }))).toEqual({ ok: true });
+    expect(view()).toMatchObject({ version: 1, action: SHOT.action, line: SHOT.line });
+  });
+
   test('rejects an empty action', () => {
     expect(editShot(db, shotId, edit({ action: '  ' }))).toMatchObject({ ok: false, code: 400 });
   });
@@ -121,6 +127,16 @@ describe('getSnapshot', () => {
     doneTake();
     db.insertTake(shotId, 1, 4000);
     expect(view().status).toBe('queued');
+  });
+
+  test('shots are numbered by position, whatever n the model sent', () => {
+    const other = db.createScene('other', 1000);
+    db.insertShots(other, [
+      { ...SHOT, n: 3 },
+      { ...SHOT, n: 3 },
+      { ...SHOT, n: 7 },
+    ]);
+    expect(db.listShots(other).map((s) => s.n)).toEqual([1, 2, 3]);
   });
 
   test('survives closing and reopening the same file', () => {
