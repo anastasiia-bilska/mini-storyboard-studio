@@ -32,6 +32,8 @@ const EditBody = z.object({
 const ApproveBody = z.object({ takeId: z.string() });
 const RenameBody = z.object({ title: z.string().trim().max(80, 'Scene name is too long') });
 const OrderBody = z.object({ shotIds: z.array(z.string()).max(100) });
+// A repeated `?scene=` arrives as an array; it is a 400, not a SQLite error.
+const BoardQuery = z.object({ scene: z.string().optional() });
 
 // One split at a time: a double click or a second tab must not pay for the same tokens twice.
 const SPLIT_BUSY = { message: 'A scene is still being split — wait for it' };
@@ -49,6 +51,13 @@ export function buildApp(deps: {
   const { db, llm, generation } = deps;
   const now = deps.now ?? Date.now;
   const app = Fastify();
+  // Fastify's own 4xx (bad JSON, wrong content type) keep their message; a 5xx never shows internals.
+  app.setErrorHandler((err: { statusCode?: number; message: string }, _req, res) => {
+    if (err.statusCode && err.statusCode < 500)
+      return res.code(err.statusCode).send({ message: err.message });
+    console.error('request failed', err);
+    return res.code(500).send({ message: 'Something went wrong on the server' });
+  });
 
   const parse = <T>(schema: z.ZodType<T>, body: unknown): T | { error: string } => {
     const r = schema.safeParse(body);
@@ -101,9 +110,11 @@ export function buildApp(deps: {
       });
   }
 
-  app.get<{ Querystring: { scene?: string } }>('/api/board', async (req) =>
-    getSnapshot(db, req.query.scene ?? null, llm !== null),
-  );
+  app.get('/api/board', async (req, res) => {
+    const query = parse(BoardQuery, req.query);
+    if ('error' in query) return res.code(400).send({ message: query.error });
+    return getSnapshot(db, query.scene ?? null, llm !== null);
+  });
 
   app.post('/api/scenes', async (req, res) => {
     if (!llm) return res.code(503).send(NO_API_KEY);

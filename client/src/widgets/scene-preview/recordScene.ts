@@ -31,6 +31,8 @@ export function videoFormat(): { mime: string; ext: string } | null {
 export async function recordScene(
   shots: VideoShot[],
   onProgress: (seconds: number) => void,
+  // Aborted when the preview closes: recording stops and the promise rejects.
+  signal?: AbortSignal,
 ): Promise<Blob> {
   const format = videoFormat();
   if (!format) throw new Error('This browser cannot record video');
@@ -72,6 +74,10 @@ export async function recordScene(
     const started = performance.now();
     // Redraw while the shot holds: a canvas that never changes may give the recorder no frames.
     while (performance.now() - started < shot.seconds * 1000) {
+      if (signal?.aborted) {
+        recorder.stop();
+        throw signal.reason;
+      }
       draw(i);
       onProgress(elapsed + (performance.now() - started) / 1000);
       await new Promise((r) => setTimeout(r, 1000 / 30));

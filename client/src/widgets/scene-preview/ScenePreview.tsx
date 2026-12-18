@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Box,
   Button,
@@ -68,8 +68,13 @@ export function ScenePreview({ shots, sceneTitle, startShotId, onOpenShot, onClo
   // Seconds recorded so far while the video file is being made; null = not recording.
   const [recorded, setRecorded] = useState<number | null>(null);
   const [recordError, setRecordError] = useState<string | null>(null);
+  // Closing the preview stops a recording: no CPU spent after it, no file appearing later.
+  const recording = useRef<AbortController | null>(null);
+  useEffect(() => () => recording.current?.abort(), []);
 
   const download = async () => {
+    const abort = new AbortController();
+    recording.current = abort;
     setRecordError(null);
     setRecorded(0);
     try {
@@ -80,16 +85,19 @@ export function ScenePreview({ shots, sceneTitle, startShotId, onOpenShot, onClo
           frameUrl: previewTake(s)?.imageUrl ?? null,
         })),
         setRecorded,
+        abort.signal,
       );
+      if (abort.signal.aborted) return;
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = `${sceneTitle ?? 'scene'}.${videoFormat()?.ext ?? 'webm'}`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
     } catch (e) {
+      if (abort.signal.aborted) return;
       setRecordError(e instanceof Error ? e.message : 'The video could not be made');
     } finally {
-      setRecorded(null);
+      if (!abort.signal.aborted) setRecorded(null);
     }
   };
   const ended = t >= total;

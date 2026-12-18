@@ -193,6 +193,28 @@ describe('scenes', () => {
     expect(res.statusCode).toBe(400);
   });
 
+  test('a repeated ?scene= is a 400, not a 500 with SQLite internals', async () => {
+    const res = await app().inject({ url: '/api/board?scene=a&scene=b' });
+    expect(res.statusCode).toBe(400);
+    expect(res.body).not.toMatch(/named parameter|SQLITE/i);
+  });
+
+  test('an unexpected route error is a 500 with a generic message; details go to the log', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const a = app();
+      vi.spyOn(db, 'listScenes').mockImplementation(() => {
+        throw new Error('SQLITE_CORRUPT: internal detail');
+      });
+      const res = await a.inject({ url: '/api/board' });
+      expect(res.statusCode).toBe(500);
+      expect(res.json()).toEqual({ message: 'Something went wrong on the server' });
+      expect(log).toHaveBeenCalled();
+    } finally {
+      log.mockRestore();
+    }
+  });
+
   test('an unexpected error keeps the attempts made, logs, and shows no internals', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     answers = [INVALID, new Error('SQLITE_BUSY: database is locked')];

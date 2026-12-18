@@ -2,6 +2,13 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { makeShot, makeTake } from '../../shared/testing';
 import { ScenePreview } from './index';
+import { recordScene } from './recordScene';
+
+// jsdom has no MediaRecorder: the recorder is replaced, the dialog's handling of it is tested.
+vi.mock('./recordScene', () => ({
+  videoFormat: () => ({ mime: 'video/webm', ext: 'webm' }),
+  recordScene: vi.fn(),
+}));
 
 const take = (id: string, imageUrl: string) => ({
   ...makeTake({ id, imageUrl }),
@@ -36,4 +43,28 @@ test('Preview from here starts at that shot; the sequence seeks; Open shot hands
   expect(current().textContent).toMatch(/^Shot 2/);
   fireEvent.click(screen.getByRole('button', { name: 'Open shot' }));
   expect(onOpenShot).toHaveBeenCalledWith('b');
+});
+
+test('closing the preview while the video is recording stops it and downloads nothing', async () => {
+  let finish!: (b: Blob) => void;
+  let signal: AbortSignal | undefined;
+  vi.mocked(recordScene).mockImplementation((_shots, _progress, s) => {
+    signal = s;
+    return new Promise((resolve) => (finish = resolve));
+  });
+  const createUrl = vi.fn(() => 'blob:x');
+  vi.stubGlobal('URL', { ...URL, createObjectURL: createUrl, revokeObjectURL: vi.fn() });
+  try {
+    const { unmount } = render(
+      <ScenePreview shots={shots} startShotId={null} onOpenShot={vi.fn()} onClose={vi.fn()} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Download video' }));
+    expect(signal?.aborted).toBe(false);
+    unmount();
+    expect(signal?.aborted).toBe(true);
+    await act(async () => finish(new Blob()));
+    expect(createUrl).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

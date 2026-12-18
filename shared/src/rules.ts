@@ -2,7 +2,9 @@ import type { LlmShot } from './schema';
 
 export type Issue = { shot: number | null; field: string; message: string };
 
-export const countWords = (text: string): number => text.split(/\s+/).filter(Boolean).length;
+// Split on spaces (weren't, well-known = one word); a token with no letter or digit (—, ...) is not a word.
+export const countWords = (text: string): number =>
+  text.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
 
 export const maxWords = (duration: number): number => Math.floor(duration * 2.5);
 

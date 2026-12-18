@@ -5,6 +5,7 @@ import {
   type DialogueCheck,
   type DialogueLine,
   MAX_SPLIT_ATTEMPTS,
+  VALIDATION_FAILED,
   validateShots,
   type Attempt,
   type Character,
@@ -82,5 +83,5 @@ export async function splitScene(
       { role: 'user', text: buildCorrectionPrompt(errors) },
     );
   }
-  return { ok: false, attempts, failure: 'Validation failed' };
+  return { ok: false, attempts, failure: VALIDATION_FAILED };
 }

@@ -2,6 +2,7 @@ import { Alert, AlertTitle, Box, LinearProgress, Typography } from '@mui/materia
 import {
   CHARACTERS,
   MAX_SPLIT_ATTEMPTS,
+  VALIDATION_FAILED,
   formatAttemptSummary,
   unknownSpeaker,
   type Attempt,
@@ -70,7 +71,7 @@ export function SplitStatus({ scene, llmConfigured, onClose }: Props) {
 
   if (status === 'failed') {
     const last = attempts[attempts.length - 1];
-    if (failure !== 'Validation failed' || !last) {
+    if (failure !== VALIDATION_FAILED || !last) {
       return <Alert severity="error">{failure ?? 'Splitting failed'}</Alert>;
     }
     return (
