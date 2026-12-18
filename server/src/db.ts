@@ -189,6 +189,19 @@ export function openDb(path: string) {
         .map(toTake);
     },
 
+    getTake(id: string): Take | null {
+      const r = sql.prepare('SELECT * FROM takes WHERE id = ?').get(id);
+      return r ? toTake(r) : null;
+    },
+
+    /** Takes of all scenes with this status, in queue order (seq). */
+    listTakesByStatus(status: TakeStatus): Take[] {
+      return sql
+        .prepare('SELECT * FROM takes WHERE status = ? ORDER BY seq')
+        .all(status)
+        .map(toTake);
+    },
+
     insertTake(shotId: string, shotVersion: number, now: number): Take {
       const id = randomUUID();
       sql
