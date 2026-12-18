@@ -7,6 +7,8 @@ import {
   getSnapshot,
   hasActiveTake,
   removeApproval,
+  renameScene,
+  reorderShots,
   shotStatus,
   type Result,
 } from './board';
@@ -28,6 +30,8 @@ const EditBody = z.object({
   line: z.object({ speaker: z.string(), text: z.string().max(500) }).nullable(),
 });
 const ApproveBody = z.object({ takeId: z.string() });
+const RenameBody = z.object({ title: z.string().trim().max(80, 'Scene name is too long') });
+const OrderBody = z.object({ shotIds: z.array(z.string()).max(100) });
 
 // One split at a time: a double click or a second tab must not pay for the same tokens twice.
 const SPLIT_BUSY = { message: 'A scene is still being split — wait for it' };
@@ -133,7 +137,12 @@ export function buildApp(deps: {
         const takes = db.listTakes(shotId);
         if (hasActiveTake(takes)) return [];
         // "Generate all" skips shots that already have a take of the current version (ADR-027).
-        if (body.mode === 'all' && takes.some((t) => t.shotVersion === shot.version)) return [];
+        // An approved shot is finished, even when its approved take is from before an edit (ADR-031).
+        if (
+          body.mode === 'all' &&
+          (shot.approvedTakeId !== null || takes.some((t) => t.shotVersion === shot.version))
+        )
+          return [];
         // "Retry failed" takes only shots whose current take failed; an edited shot needs "Generate all".
         if (body.mode === 'retry' && shotStatus(takes, shot.version) !== 'error') return [];
         return [db.insertTake(shotId, shot.version, now()).id];
@@ -141,6 +150,18 @@ export function buildApp(deps: {
     );
     takeIds.forEach((id) => generation.enqueue(id));
     return { enqueued: takeIds.length };
+  });
+
+  app.patch<{ Params: { id: string } }>('/api/scenes/:id', async (req, res) => {
+    const body = parse(RenameBody, req.body);
+    if ('error' in body) return res.code(400).send({ message: body.error });
+    return reply(res, renameScene(db, req.params.id, body.title));
+  });
+
+  app.put<{ Params: { id: string } }>('/api/scenes/:id/order', async (req, res) => {
+    const body = parse(OrderBody, req.body);
+    if ('error' in body) return res.code(400).send({ message: body.error });
+    return reply(res, reorderShots(db, req.params.id, body.shotIds));
   });
 
   app.patch<{ Params: { id: string } }>('/api/shots/:id', async (req, res) => {

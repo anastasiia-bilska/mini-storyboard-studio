@@ -13,6 +13,8 @@ export type Take = {
   queuedAt: number;
   startedAt: number | null;
   finishedAt: number | null;
+  // The shot's text this take was made from; null for takes made before it was kept.
+  shotText: { action: string; line: LlmShot['line'] } | null;
 };
 
 // ok: checked; skipped: no `NAME:` dialogue in the scene; unreadable: a character speaks in another

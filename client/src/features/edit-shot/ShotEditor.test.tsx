@@ -96,9 +96,37 @@ describe('ShotEditor', () => {
     expect(field('Action').value).toBe('Half typed');
   });
 
-  test('a shot without dialogue has no Line field', () => {
-    render(<ShotEditor shot={makeShot({ line: null })} locked={false} refresh={vi.fn()} />);
+  test('a shot without dialogue gets a line with Add dialogue, spoken by someone in the shot', async () => {
+    patchMock.mockResolvedValue({ ok: true });
+    const silent = makeShot({ ...shot, line: null, characters: ['maya', 'claire'] });
+    render(<ShotEditor shot={silent} locked={false} refresh={vi.fn()} />);
     expect(screen.queryByLabelText('Line')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Add dialogue' }));
+    expect(save().disabled).toBe(true); // an empty line cannot be saved
+    type('Line', 'Not now');
+    fireEvent.click(save());
+    await vi.waitFor(() =>
+      expect(patchMock).toHaveBeenCalledWith('s1', {
+        baseVersion: 3,
+        action: 'Claire sits',
+        line: { speaker: 'maya', text: 'Not now' },
+      }),
+    );
+  });
+
+  test('Remove dialogue saves the shot without a line', async () => {
+    patchMock.mockResolvedValue({ ok: true });
+    render(<ShotEditor shot={shot} locked={false} refresh={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove dialogue' }));
+    expect(screen.queryByLabelText('Line')).toBeNull();
+    fireEvent.click(save());
+    await vi.waitFor(() =>
+      expect(patchMock).toHaveBeenCalledWith('s1', {
+        baseVersion: 3,
+        action: 'Claire sits',
+        line: null,
+      }),
+    );
   });
 });
 

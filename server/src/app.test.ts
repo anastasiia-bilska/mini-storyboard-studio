@@ -331,7 +331,7 @@ describe('generation and edits', () => {
     expect(res.json()).toEqual({ message: 'Line is empty' });
   });
 
-  test('approving a take made before the last edit is a 400', async () => {
+  test('a take made before the last edit can be approved; Generate all then skips the shot', async () => {
     const a = app();
     const [shot] = (await splitScene(a)).shots;
     await a.inject({
@@ -351,7 +351,13 @@ describe('generation and edits', () => {
       url: `/api/shots/${shot.id}/approve`,
       payload: { takeId: enqueued[0] },
     });
-    expect(res.statusCode).toBe(400);
+    expect(res.statusCode).toBe(200);
+    await a.inject({
+      method: 'POST',
+      url: '/api/generate',
+      payload: { shotIds: [shot.id], mode: 'all' },
+    });
+    expect(enqueued).toHaveLength(1);
   });
 
   test('absurdly long edits and shot lists are a 400', async () => {
@@ -438,5 +444,54 @@ describe('generation and edits', () => {
     db.close();
     db = openDb(path);
     expect(await board(app())).toEqual(before);
+  });
+});
+
+describe('shot order', () => {
+  test('PUT /api/scenes/:id/order renumbers shots and keeps their ids', async () => {
+    const a = app();
+    const before = await splitScene(a);
+    const ids = before.shots.map((s) => s.id);
+    const reversed = [...ids].reverse();
+    const res = await a.inject({
+      method: 'PUT',
+      url: `/api/scenes/${before.scene!.id}/order`,
+      payload: { shotIds: reversed },
+    });
+    expect(res.statusCode).toBe(200);
+    const after = await board(a);
+    expect(after.shots.map((s) => s.id)).toEqual(reversed);
+    expect(after.shots.map((s) => s.n)).toEqual(ids.map((_, i) => i + 1));
+  });
+
+  test('an order that drops or repeats a shot is a 400; an unknown scene is a 404', async () => {
+    const a = app();
+    const b = await splitScene(a);
+    const ids = b.shots.map((s) => s.id);
+    const put = (scene: string, shotIds: string[]) =>
+      a.inject({ method: 'PUT', url: `/api/scenes/${scene}/order`, payload: { shotIds } });
+    expect((await put(b.scene!.id, ids.slice(1))).statusCode).toBe(400);
+    expect((await put(b.scene!.id, [ids[0], ...ids.slice(0, -1)])).statusCode).toBe(400);
+    expect((await put('nope', ids)).statusCode).toBe(404);
+  });
+});
+
+describe('scene name', () => {
+  test('PATCH /api/scenes/:id renames the scene; an empty name brings back the derived one', async () => {
+    const a = app();
+    const b = await splitScene(a);
+    const id = b.scene!.id;
+    const derived = b.scenes[0].title;
+    const rename = (title: string) =>
+      a.inject({ method: 'PATCH', url: `/api/scenes/${id}`, payload: { title } });
+    expect((await rename('  Rooftop dinner ')).statusCode).toBe(200);
+    expect((await board(a)).scenes[0].title).toBe('Rooftop dinner');
+    expect((await rename('')).statusCode).toBe(200);
+    expect((await board(a)).scenes[0].title).toBe(derived);
+    expect((await rename('x'.repeat(81))).statusCode).toBe(400);
+    expect(
+      (await a.inject({ method: 'PATCH', url: '/api/scenes/nope', payload: { title: 'A' } }))
+        .statusCode,
+    ).toBe(404);
   });
 });

@@ -33,7 +33,6 @@ test.each([
   ['no take', null],
   ['a take that is not finished', makeTake({ status: 'generating' })],
   ['a take that failed', makeTake({ status: 'error' })],
-  ['a take made before the last edit', makeTake({ beforeEdit: true })],
 ])('is disabled for %s', (_name, take) => {
   render(<ApproveTake shot={makeShot()} take={take} refresh={vi.fn()} />);
   expect(button().disabled).toBe(true);
@@ -69,4 +68,9 @@ test('an approved take offers Remove approval, which removes it and refreshes', 
 test('there is nothing to remove before an approval', () => {
   render(<ApproveTake shot={makeShot()} take={makeTake()} refresh={vi.fn()} />);
   expect(screen.queryByRole('button', { name: 'Remove approval' })).toBeNull();
+});
+
+test('a take made before the last edit can be approved too', () => {
+  render(<ApproveTake shot={makeShot()} take={makeTake({ beforeEdit: true })} refresh={vi.fn()} />);
+  expect(button().disabled).toBe(false);
 });

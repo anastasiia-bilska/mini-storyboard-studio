@@ -64,6 +64,7 @@ const toTake = (r: Row): Take => ({
   queuedAt: r.queued_at as number,
   startedAt: (r.started_at as number | null) ?? null,
   finishedAt: (r.finished_at as number | null) ?? null,
+  shotText: r.shot_text ? JSON.parse(r.shot_text as string) : null,
 });
 
 export function openDb(path: string) {
@@ -74,6 +75,16 @@ export function openDb(path: string) {
     'INSERT OR IGNORE INTO characters (id, name, look, outfit) VALUES (?, ?, ?, ?)',
   );
   for (const c of CHARACTERS) seed.run(c.id, c.name, c.look, c.outfit);
+  // A name Anya gave the scene; null = derived from its text. Added later, so older files get it here.
+  const addColumn = (table: string, column: string) => {
+    const cols = (sql.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map(
+      (c) => c.name,
+    );
+    if (!cols.includes(column)) sql.exec(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT`);
+  };
+  addColumn('scenes', 'title');
+  // The shot's text a take was made from, as JSON {action, line}; null on takes made before it was kept.
+  addColumn('takes', 'shot_text');
 
   // Not re-entrant on purpose: a nested call would silently join the outer transaction.
   let open = false;
@@ -152,19 +163,21 @@ export function openDb(path: string) {
     listScenes(): {
       id: string;
       text: string;
+      title: string | null;
       createdAt: number;
       shots: number;
       approved: number;
     }[] {
       return sql
         .prepare(
-          `SELECT s.id, s.text, s.created_at AS createdAt, COUNT(sh.id) AS shots, COUNT(sh.approved_take_id) AS approved
+          `SELECT s.id, s.text, s.title, s.created_at AS createdAt, COUNT(sh.id) AS shots, COUNT(sh.approved_take_id) AS approved
            FROM scenes s LEFT JOIN shots sh ON sh.scene_id = s.id
            GROUP BY s.id ORDER BY s.created_at DESC, s.rowid DESC`,
         )
         .all() as {
         id: string;
         text: string;
+        title: string | null;
         createdAt: number;
         shots: number;
         approved: number;
@@ -236,10 +249,13 @@ export function openDb(path: string) {
     insertTake(shotId: string, shotVersion: number, now: number): Take {
       const id = randomUUID();
       sql
+        // Keeps the shot's text with the take, so a take made before an edit still shows its own text.
         .prepare(
-          "INSERT INTO takes (id, shot_id, shot_version, status, queued_at) VALUES (?, ?, ?, 'queued', ?)",
+          `INSERT INTO takes (id, shot_id, shot_version, status, queued_at, shot_text)
+           SELECT ?, ?, ?, 'queued', ?, json_object('action', action, 'line', json(line))
+           FROM shots WHERE id = ?`,
         )
-        .run(id, shotId, shotVersion, now);
+        .run(id, shotId, shotVersion, now, shotId);
       return toTake(sql.prepare('SELECT * FROM takes WHERE id = ?').get(id)!);
     },
 
@@ -269,6 +285,14 @@ export function openDb(path: string) {
           fields.version,
           id,
         );
+    },
+
+    renameScene(id: string, title: string | null) {
+      sql.prepare('UPDATE scenes SET title = ? WHERE id = ?').run(title, id);
+    },
+
+    setShotNumber(id: string, n: number) {
+      sql.prepare('UPDATE shots SET n = ? WHERE id = ?').run(n, id);
     },
 
     setApproval(shotId: string, takeId: string | null) {

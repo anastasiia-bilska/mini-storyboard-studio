@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Alert, Box, Button, Stack, TextField } from '@mui/material';
+import { Alert, Button, Stack, TextField } from '@mui/material';
 import { EXAMPLE_SCENE, type BoardSnapshot } from '@studio/shared';
 import { createScene, resplitScene } from '../../shared/api';
 import { clearDraft, readSceneDraft, sceneDraftKey, writeSceneDraft } from '../../shared/lib';
+import { Hint } from '../../shared/ui';
 import { SplitStatus } from './SplitStatus';
 
 type Props = {
@@ -53,10 +54,6 @@ export function SplitScene({ board, onSceneCreated, refresh }: Props) {
 
   return (
     <Stack spacing={2}>
-      {/* Reserved height so the form does not jump when the status appears. */}
-      <Box sx={{ minHeight: 56 }}>
-        <SplitStatus scene={scene} llmConfigured={llmConfigured} />
-      </Box>
       <Stack spacing={2} sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 1 }}>
         <TextField
           id="scene-text"
@@ -70,18 +67,33 @@ export function SplitScene({ board, onSceneCreated, refresh }: Props) {
         />
         {error && <Alert severity="error">{error}</Alert>}
         <Stack direction="row" spacing={1}>
-          <Button
-            variant="contained"
-            disabled={!llmConfigured || running || busy || text.trim() === ''}
-            onClick={submit}
+          <Hint
+            title={
+              !llmConfigured
+                ? 'Set the LLM API key on the server first'
+                : text.trim() === ''
+                  ? 'Paste a scene first'
+                  : 'Ask the AI to split the scene into shots'
+            }
           >
-            {failed ? 'Try again' : 'Split into shots'}
-          </Button>
-          <Button disabled={running} onClick={() => edit(EXAMPLE_SCENE)}>
-            Use example
-          </Button>
+            <Button
+              variant="contained"
+              loading={busy || running}
+              disabled={!llmConfigured || running || busy || text.trim() === ''}
+              onClick={submit}
+            >
+              {failed ? 'Try again' : 'Split into shots'}
+            </Button>
+          </Hint>
+          <Hint title="Fill in a sample scene">
+            <Button disabled={running} onClick={() => edit(EXAMPLE_SCENE)}>
+              Use example
+            </Button>
+          </Hint>
         </Stack>
       </Stack>
+      {/* Below the form, so the form does not jump when the status appears. */}
+      <SplitStatus scene={scene} llmConfigured={llmConfigured} />
     </Stack>
   );
 }

@@ -1,4 +1,4 @@
-import { Box } from '@mui/material';
+import { Box, Skeleton } from '@mui/material';
 import type { ShotView } from '@studio/shared';
 import { pickViewingTake } from './pickViewingTake';
 
@@ -22,6 +22,13 @@ export function TakeThumb({ shot }: { shot: ShotView }) {
         bgcolor: shot.status === 'error' ? 'error.dark' : 'action.hover',
       }}
     >
+      {!src && (shot.status === 'queued' || shot.status === 'generating') && (
+        <Skeleton
+          variant="rectangular"
+          animation={shot.status === 'generating' ? 'wave' : 'pulse'}
+          sx={{ width: '100%', height: '100%' }}
+        />
+      )}
       {src && (
         <Box
           component="img"

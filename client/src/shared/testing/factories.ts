@@ -10,6 +10,7 @@ export const makeTake = (over: Partial<TestTake> = {}): TestTake => ({
   imageUrl: 'https://img.test/t1.png',
   error: null,
   queuedAt: 0,
+  shotText: null,
   startedAt: 0,
   finishedAt: 1,
   beforeEdit: false,

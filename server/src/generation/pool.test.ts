@@ -5,7 +5,7 @@ import { describe, expect, test, vi } from 'vitest';
 import type { Take } from '@studio/shared';
 import { openDb } from '../db';
 import { createPool } from './pool';
-import { defaultDecide, simulateTake, startGeneration } from './simulator';
+import { SIMULATED_FAILURE, defaultDecide, simulateTake, startGeneration } from './simulator';
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
@@ -85,12 +85,12 @@ describe('simulator', () => {
     expect(url).toMatch(/^https:\/\/picsum\.photos\/seed\/[\w-]+\/360\/640$/);
   });
 
-  test('a failing take throws Generation failed', async () => {
+  test('a failing take throws the simulated failure', async () => {
     const run = simulateTake(take, {
       decide: () => ({ ms: 1, fail: true }),
       sleep: async () => {},
     });
-    await expect(run).rejects.toThrow('Generation failed');
+    await expect(run).rejects.toThrow(SIMULATED_FAILURE);
   });
 });
 
@@ -123,7 +123,7 @@ describe('startGeneration', () => {
     expect(db.getTake(ok.id)!.imageUrl).toContain('picsum.photos');
     expect(db.getTake(bad.id)).toMatchObject({
       status: 'error',
-      error: 'Generation failed',
+      error: SIMULATED_FAILURE,
       imageUrl: null,
     });
     db.close();

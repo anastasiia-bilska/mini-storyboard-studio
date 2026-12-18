@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import type { BoardSnapshot } from '@studio/shared';
 import { writeShotDraft } from '../../shared/lib';
@@ -50,4 +50,30 @@ test('one skipped shot is singular', () => {
   } as BoardSnapshot;
   render(<BoardHeader board={board} refresh={vi.fn()} />);
   expect(screen.getByText('1 shot with unsaved changes skipped')).toBeTruthy();
+});
+
+test('Scene & history shows the scene text and the split attempts', () => {
+  const board = {
+    progress: { approved: 0, total: 1 },
+    counts: { queued: 0, generating: 0, failed: 0 },
+    shots: [makeShot()],
+    scene: {
+      id: 's',
+      text: 'MAYA waits.',
+      split: {
+        status: 'done',
+        failure: null,
+        currentAttempt: 2,
+        attempts: [
+          { n: 1, errors: ['Shot 3: duration 8 s, must be 2–6'], tokens: 10, ms: 1 },
+          { n: 2, errors: [], tokens: 10, ms: 1 },
+        ],
+      },
+    },
+  } as unknown as BoardSnapshot;
+  render(<BoardHeader board={board} refresh={vi.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Scene & history' }));
+  expect(screen.getByText('MAYA waits.')).toBeTruthy();
+  expect(screen.getByText('Shot 3: duration 8 s, must be 2–6')).toBeTruthy();
+  expect(screen.getByText('Attempt 2 of 3 · passed')).toBeTruthy();
 });

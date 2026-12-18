@@ -1,4 +1,4 @@
-import { Alert, AlertTitle, Box, Typography } from '@mui/material';
+import { Alert, AlertTitle, Box, LinearProgress, Typography } from '@mui/material';
 import {
   CHARACTERS,
   MAX_SPLIT_ATTEMPTS,
@@ -8,7 +8,12 @@ import {
   type BoardSnapshot,
 } from '@studio/shared';
 
-type Props = { scene: BoardSnapshot['scene']; llmConfigured: boolean };
+type Props = {
+  scene: BoardSnapshot['scene'];
+  llmConfigured: boolean;
+  // Lets Anya hide the success summary once read; it stays in Scene & history.
+  onClose?: () => void;
+};
 
 // The scene text and the character list are fixed, so the name is found again rather than stored.
 const unknownName = (sceneText: string) =>
@@ -38,7 +43,7 @@ const earlier = (attempts: Attempt[]) =>
       </Box>
     ));
 
-export function SplitStatus({ scene, llmConfigured }: Props) {
+export function SplitStatus({ scene, llmConfigured, onClose }: Props) {
   if (!llmConfigured) {
     return (
       <Alert severity="warning">
@@ -54,10 +59,11 @@ export function SplitStatus({ scene, llmConfigured }: Props) {
 
   if (status === 'running') {
     return (
-      <Alert severity="info">
+      <Alert severity="info" sx={{ '& .MuiAlert-message': { flexGrow: 1 } }}>
         {currentAttempt > 1
           ? `AI is correcting the response · attempt ${currentAttempt} of ${MAX_SPLIT_ATTEMPTS}`
           : 'AI is splitting the scene into shots…'}
+        <LinearProgress sx={{ mt: 1 }} />
       </Alert>
     );
   }
@@ -83,7 +89,7 @@ export function SplitStatus({ scene, llmConfigured }: Props) {
 
   if (attempts.length === 0) return null;
   return (
-    <Alert severity="success">
+    <Alert severity="success" onClose={onClose}>
       {formatAttemptSummary(attempts)}
       {scene.split.dialogueCheck === 'skipped' && (
         <Typography variant="body2" sx={{ mt: 1 }}>

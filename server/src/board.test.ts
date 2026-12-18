@@ -129,10 +129,14 @@ describe('db.tx', () => {
 });
 
 describe('approve', () => {
-  test('rejects a take made before the last edit', () => {
+  test('approves a take made before the last edit; the take keeps its own text', () => {
     const old = doneTake();
+    const before = db.getShot(shotId)!.action;
     editShot(db, shotId, edit({ action: 'Claire stands' }));
-    expect(approve(db, shotId, old.id)).toMatchObject({ ok: false, code: 400 });
+    expect(approve(db, shotId, old.id)).toEqual({ ok: true });
+    const kept = db.listTakes(shotId).find((t) => t.id === old.id)!;
+    expect(kept.shotText?.action).toBe(before);
+    expect(db.getShot(shotId)!.approvedTakeId).toBe(old.id);
   });
 
   test('rejects a failed take', () => {

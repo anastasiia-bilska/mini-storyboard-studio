@@ -55,13 +55,14 @@ describe('GenerateTake', () => {
     ).toBe(true);
   });
 
-  test('is disabled with a hint while the shot has a local draft', () => {
+  test('is disabled with a hint while the shot has a local draft', async () => {
     writeShotDraft('x', { baseVersion: 1, action: 'Changed', line: null });
     render(<GenerateTake shot={makeShot({ id: 'x', status: 'done' })} refresh={vi.fn()} />);
     expect(
       (screen.getByRole('button', { name: 'Generate new take' }) as HTMLButtonElement).disabled,
     ).toBe(true);
-    expect(screen.getByText('Save or discard changes first')).toBeTruthy();
+    fireEvent.mouseOver(screen.getByRole('button', { name: 'Generate new take' }).parentElement!);
+    expect(await screen.findByText('Save or discard changes first')).toBeTruthy();
   });
 
   test('shows the server message when the request fails', async () => {

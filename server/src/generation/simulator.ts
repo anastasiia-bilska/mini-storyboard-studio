@@ -6,6 +6,9 @@ export type Decide = (take: Take) => { ms: number; fail: boolean };
 export type Sleep = (ms: number) => Promise<void>;
 
 /** 5–20 s, about one failure in five (the assignment's simulator). */
+export const SIMULATED_FAILURE =
+  'The image generator returned an error (simulated: about 1 take in 5 fails)';
+
 export const defaultDecide =
   (random: () => number): Decide =>
   () => ({ ms: 5000 + random() * 15000, fail: random() < 0.2 });
@@ -16,7 +19,7 @@ export async function simulateTake(
 ): Promise<string> {
   const { ms, fail } = deps.decide(take);
   await deps.sleep(ms);
-  if (fail) throw new Error('Generation failed');
+  if (fail) throw new Error(SIMULATED_FAILURE);
   return `https://picsum.photos/seed/${take.id}/360/640`;
 }
 
