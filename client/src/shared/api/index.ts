@@ -33,7 +33,7 @@ export const createScene = (text: string) =>
 export const resplitScene = (sceneId: string) =>
   request<unknown>(`/api/scenes/${encodeURIComponent(sceneId)}/split`, { method: 'POST' });
 
-export const generate = (shotIds: string[], mode: 'all' | 'one') =>
+export const generate = (shotIds: string[], mode: 'all' | 'one' | 'retry') =>
   request<{ enqueued: number }>('/api/generate', { method: 'POST', body: { shotIds, mode } });
 
 export const approveTake = (shotId: string, takeId: string) =>

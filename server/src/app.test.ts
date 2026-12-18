@@ -212,6 +212,29 @@ describe('generation and edits', () => {
     expect(res.json()).toEqual({ enqueued: 1 });
   });
 
+  test('Retry failed queues only shots whose current take failed', async () => {
+    const a = app();
+    const [failed, done, fresh, edited] = (await splitScene(a)).shots;
+    const take = (shotId: string, version: number, status: 'error' | 'done') =>
+      db.setTakeStatus(db.insertTake(shotId, version, 0).id, { status, finishedAt: 1 });
+    take(failed.id, 1, 'error');
+    take(done.id, 1, 'done');
+    take(edited.id, 1, 'error');
+    await a.inject({
+      method: 'PATCH',
+      url: `/api/shots/${edited.id}`,
+      payload: { baseVersion: 1, action: 'Changed', line: edited.line },
+    });
+
+    const res = await a.inject({
+      method: 'POST',
+      url: '/api/generate',
+      payload: { shotIds: [failed.id, done.id, fresh.id, edited.id], mode: 'retry' },
+    });
+    expect(res.json()).toEqual({ enqueued: 1 });
+    expect(db.getTake(enqueued[0])?.shotId).toBe(failed.id);
+  });
+
   test('editing a shot with a queued take is a 409', async () => {
     const a = app();
     const [shot] = (await splitScene(a)).shots;

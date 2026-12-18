@@ -1,6 +1,7 @@
 import { Chip, List, ListItem, ListItemButton, Stack, Typography } from '@mui/material';
 import type { ShotView } from '@studio/shared';
 import { ShotStatusText } from '../../entities/shot';
+import { TakeThumb } from '../../entities/take';
 
 type Props = {
   shots: ShotView[];
@@ -20,6 +21,7 @@ export function ShotList({ shots, selectedId, onSelect }: Props) {
             aria-label={`Open shot ${shot.n}`}
             onClick={() => onSelect(shot.id)}
           >
+            <TakeThumb shot={shot} />
             <Stack spacing={0.25} sx={{ flexGrow: 1 }}>
               <Typography component="span" sx={{ fontWeight: 500 }}>
                 {`Shot ${shot.n}`}

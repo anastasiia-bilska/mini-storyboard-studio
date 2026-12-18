@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
 import { makeShot, makeTake } from '../../shared/testing';
-import { TakeStrip, pickViewingTake } from './index';
+import { TakeStrip, TakeThumb, pickViewingTake } from './index';
 
 describe('pickViewingTake', () => {
   test('prefers the approved take', () => {
@@ -40,5 +40,39 @@ describe('TakeStrip', () => {
     expect(screen.getByRole('button', { name: /Take 2/ }).getAttribute('aria-pressed')).toBe(
       'true',
     );
+  });
+});
+
+describe('TakeThumb', () => {
+  const imageOf = (shot: ReturnType<typeof makeShot>) => {
+    const { container } = render(<TakeThumb shot={shot} />);
+    return container.querySelector('img')?.getAttribute('src') ?? null;
+  };
+
+  test('shows the approved take, even when a newer one has finished', () => {
+    const shot = makeShot({
+      approvedTakeId: 'a',
+      takes: [makeTake({ id: 'a', imageUrl: 'a.png' }), makeTake({ id: 'b', imageUrl: 'b.png' })],
+    });
+    expect(imageOf(shot)).toBe('a.png');
+  });
+
+  test('otherwise the latest finished take', () => {
+    const shot = makeShot({
+      takes: [makeTake({ id: 'a', imageUrl: 'a.png' }), makeTake({ id: 'b', imageUrl: 'b.png' })],
+    });
+    expect(imageOf(shot)).toBe('b.png');
+  });
+
+  test('without a finished take it is a 9:16 placeholder carrying the shot status', () => {
+    const shot = makeShot({
+      status: 'error',
+      takes: [makeTake({ status: 'error', imageUrl: null })],
+    });
+    const { container } = render(<TakeThumb shot={shot} />);
+    expect(container.querySelector('img')).toBeNull();
+    const slot = screen.getByTestId('thumb');
+    expect(slot.getAttribute('data-status')).toBe('error');
+    expect(slot.textContent).toBe('');
   });
 });
