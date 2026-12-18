@@ -148,14 +148,26 @@ export function openDb(path: string) {
       return { id: r.id as string, text: r.text as string, split };
     },
 
-    listScenes(): { id: string; text: string; shots: number; approved: number }[] {
+    listScenes(): {
+      id: string;
+      text: string;
+      createdAt: number;
+      shots: number;
+      approved: number;
+    }[] {
       return sql
         .prepare(
-          `SELECT s.id, s.text, COUNT(sh.id) AS shots, COUNT(sh.approved_take_id) AS approved
+          `SELECT s.id, s.text, s.created_at AS createdAt, COUNT(sh.id) AS shots, COUNT(sh.approved_take_id) AS approved
            FROM scenes s LEFT JOIN shots sh ON sh.scene_id = s.id
            GROUP BY s.id ORDER BY s.created_at DESC, s.rowid DESC`,
         )
-        .all() as { id: string; text: string; shots: number; approved: number }[];
+        .all() as {
+        id: string;
+        text: string;
+        createdAt: number;
+        shots: number;
+        approved: number;
+      }[];
     },
 
     insertShots(sceneId: string, shots: LlmShot[]) {

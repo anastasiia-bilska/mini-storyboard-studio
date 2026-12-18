@@ -102,6 +102,23 @@ describe('scenes', () => {
     expect(second).toMatchObject({ title: null, shotType: null, setting: null });
   });
 
+  test('GET /api/board?scene= returns only the shots of that scene', async () => {
+    const a = app();
+    const post = (text: string) =>
+      a.inject({ method: 'POST', url: '/api/scenes', payload: { text } });
+    const first = (await post('INT. KITCHEN')).json().sceneId as string;
+    await settled(a);
+    const second = (await post('INT. GARDEN')).json().sceneId as string;
+    await settled(a);
+
+    const one = await board(a, first);
+    expect(one.scenes).toHaveLength(2);
+    expect(one.scene?.id).toBe(first);
+    expect(one.shots).toHaveLength(9);
+    expect(one.shots.every((s) => s.sceneId === first)).toBe(true);
+    expect((await board(a)).scene?.id).toBe(second);
+  });
+
   test('a scene without NAME: lines is split with the check skipped', async () => {
     expect((await splitScene(app())).scene?.split).toMatchObject({
       status: 'done',

@@ -180,3 +180,24 @@ describe('getSnapshot', () => {
     expect(getSnapshot(db, sceneId, true)).toEqual(before);
   });
 });
+
+describe('scene list (ADR-010)', () => {
+  const titles = (db0: Db) => getSnapshot(db0, null, true).scenes.map((s) => s.title);
+  const DAY = Date.UTC(2026, 11, 18);
+
+  test('a scene heading becomes a short title; the time of day is dropped', () => {
+    db.createScene('INT. ROOFTOP RESTAURANT — EVENING\n\nMAYA waits.', 2000);
+    db.createScene('EXT. HARBOUR - DAWN', 3000);
+    expect(titles(db)).toEqual(['Harbour', 'Rooftop restaurant', 'Scene text']);
+  });
+
+  test('a scene without a usable first line is Untitled with its date', () => {
+    db.createScene('INT. \n\nCLAIRE: Hi.', DAY);
+    expect(titles(db)[0]).toBe('Untitled scene · 2026-12-18');
+  });
+
+  test('an unknown scene id falls back to the latest scene', () => {
+    const latest = db.createScene('INT. KITCHEN', 5000);
+    expect(getSnapshot(db, 'gone', true).scene?.id).toBe(latest);
+  });
+});
