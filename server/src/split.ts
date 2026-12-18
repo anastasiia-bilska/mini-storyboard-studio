@@ -1,8 +1,7 @@
 import {
   LlmResponseSchema,
   compareDialogue,
-  hasUnparsedCues,
-  parseDialogue,
+  sceneDialogue,
   type DialogueCheck,
   type DialogueLine,
   MAX_SPLIT_ATTEMPTS,
@@ -46,7 +45,7 @@ function validateReply(
   }
   const issues = validateShots(parsed.data.shots, characterIds);
   if (issues.length) return { errors: issues.map((i) => `Shot ${i.shot}: ${i.message}`) };
-  // No NAME: lines in the scene → nothing to compare with (ADR-017).
+  // No lines: the scene has none, or the check is skipped for it (ADR-017, ADR-028).
   const diff = dialogue.length ? compareDialogue(dialogue, parsed.data.shots) : null;
   if (diff) return { errors: [diff.message] };
   return { shots: parsed.data.shots };
@@ -59,9 +58,7 @@ export async function splitScene(
 ): Promise<SplitResult> {
   const system = buildSystemPrompt(input.characters);
   const characterIds = input.characters.map((c) => c.id);
-  // A speaker line in a format the parser cannot read would count as extra words: skip the check.
-  const unreadable = hasUnparsedCues(input.sceneText, characterIds);
-  const dialogue = unreadable ? [] : parseDialogue(input.sceneText);
+  const { lines: dialogue, check: dialogueCheck } = sceneDialogue(input.sceneText, characterIds);
   const messages: LlmMessage[] = [{ role: 'user', text: buildScenePrompt(input.sceneText) }];
   const attempts: Attempt[] = [];
 
@@ -79,10 +76,7 @@ export async function splitScene(
     const result = validateReply(reply.text, characterIds, dialogue);
     const errors = 'errors' in result ? result.errors : [];
     attempts.push({ n, errors, tokens: reply.tokens, ms: deps.now() - started });
-    if ('shots' in result) {
-      const dialogueCheck = unreadable ? 'unreadable' : dialogue.length ? 'ok' : 'skipped';
-      return { ok: true, shots: result.shots, attempts, dialogueCheck };
-    }
+    if ('shots' in result) return { ok: true, shots: result.shots, attempts, dialogueCheck };
     messages.push(
       { role: 'model', text: reply.text },
       { role: 'user', text: buildCorrectionPrompt(errors) },

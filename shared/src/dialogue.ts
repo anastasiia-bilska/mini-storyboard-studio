@@ -1,5 +1,6 @@
 import type { Issue } from './rules';
 import type { LlmShot } from './schema';
+import type { DialogueCheck } from './types';
 
 export type DialogueLine = { speaker: string; text: string };
 
@@ -43,6 +44,25 @@ export const hasUnparsedCues = (sceneText: string, characterIds: string[]): bool
     const label = LOOSE_LABEL.exec(l)?.[1].toLowerCase();
     return label !== undefined && characterIds.includes(label) && !STRICT_START.test(l);
   });
+
+/** The first `NAME:` speaker who is not in the character list, or null (ADR-028). */
+export const unknownSpeaker = (sceneText: string, characterIds: string[]): string | null =>
+  parseDialogue(sceneText).find((l) => !characterIds.includes(l.speaker))?.speaker ?? null;
+
+/**
+ * The lines the verbatim check compares, and how the check ends up for this scene.
+ * The check is skipped, never blocking, when a speaker is not a character (ADR-028) or a
+ * character speaks in a format the parser cannot read (ADR-017).
+ */
+export function sceneDialogue(
+  sceneText: string,
+  characterIds: string[],
+): { lines: DialogueLine[]; check: DialogueCheck } {
+  if (unknownSpeaker(sceneText, characterIds)) return { lines: [], check: 'unknown_speaker' };
+  if (hasUnparsedCues(sceneText, characterIds)) return { lines: [], check: 'unreadable' };
+  const lines = parseDialogue(sceneText);
+  return { lines, check: lines.length ? 'ok' : 'skipped' };
+}
 
 // Lower case, one kind of apostrophe, no brackets or punctuation except an apostrophe inside a word.
 const WORD = /[\p{L}\p{N}]+(?:'[\p{L}\p{N}]+)*/gu;

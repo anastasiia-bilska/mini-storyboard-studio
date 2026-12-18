@@ -141,6 +141,17 @@ describe('splitScene', () => {
       });
     });
 
+    test('a speaker who is not a character: split without the check, with its own reason (ADR-028)', async () => {
+      const { llm, calls } = fakeLlm([
+        reply([{ ...SHOT, line: { speaker: 'claire', text: 'Sit.' } }]),
+      ]);
+      expect(await run(llm, [], 'CLAIRE: Sit.\n\nJOHN: Hi.')).toMatchObject({
+        ok: true,
+        dialogueCheck: 'unknown_speaker',
+      });
+      expect(calls).toHaveLength(1);
+    });
+
     test('a stray label such as "Time: 8pm" does not switch the check off', async () => {
       const { llm, calls } = fakeLlm([
         reply([{ ...SHOT, line: { speaker: 'claire', text: 'Sit.' } }]),

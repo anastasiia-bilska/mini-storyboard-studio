@@ -57,22 +57,16 @@ async function splitScene(a: ReturnType<typeof app>) {
 }
 
 describe('scenes', () => {
-  test('a speaker missing from the database is a 400 before any LLM call', async () => {
-    let calls = 0;
-    const counting: LlmClient = async (...args) => {
-      calls++;
-      return llm(...args);
-    };
-    const a = buildApp({ db, llm: counting, generation: { enqueue: () => {} } });
-    const res = await a.inject({
-      method: 'POST',
-      url: '/api/scenes',
-      payload: { text: 'JOHN: Hello there.' },
-    });
-    expect(res.statusCode).toBe(400);
-    expect(res.json().message).toBe('Unknown speaker "john": the character list has maya, claire');
-    expect(calls).toBe(0);
-    expect((await board(a)).scene).toBeNull();
+  test('a speaker missing from the database does not block the split: the check is skipped with that reason (ADR-028)', async () => {
+    const a = app();
+    for (const text of ['JOHN: Hello there.', 'LATER THAT NIGHT: the table is empty.']) {
+      const res = await a.inject({ method: 'POST', url: '/api/scenes', payload: { text } });
+      expect(res.statusCode).toBe(202);
+      expect((await settled(a)).scene?.split).toMatchObject({
+        status: 'done',
+        dialogueCheck: 'unknown_speaker',
+      });
+    }
   });
 
   test('captions, headings and transitions with a colon are not unknown speakers', async () => {

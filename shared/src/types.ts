@@ -15,8 +15,9 @@ export type Take = {
   finishedAt: number | null;
 };
 
-// ok: checked; skipped: no `NAME:` dialogue in the scene; unreadable: a character speaks in another format.
-export type DialogueCheck = 'ok' | 'skipped' | 'unreadable';
+// ok: checked; skipped: no `NAME:` dialogue in the scene; unreadable: a character speaks in another
+// format; unknown_speaker: a `NAME:` speaker is not in the character list (ADR-028).
+export type DialogueCheck = 'ok' | 'skipped' | 'unreadable' | 'unknown_speaker';
 
 export type Attempt = { n: number; errors: string[]; tokens: number | null; ms: number };
 

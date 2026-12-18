@@ -1,12 +1,21 @@
 import { Alert, AlertTitle, Box, Typography } from '@mui/material';
 import {
+  CHARACTERS,
   MAX_SPLIT_ATTEMPTS,
   formatAttemptSummary,
+  unknownSpeaker,
   type Attempt,
   type BoardSnapshot,
 } from '@studio/shared';
 
 type Props = { scene: BoardSnapshot['scene']; llmConfigured: boolean };
+
+// The scene text and the character list are fixed, so the name is found again rather than stored.
+const unknownName = (sceneText: string) =>
+  unknownSpeaker(
+    sceneText,
+    CHARACTERS.map((c) => c.id),
+  )?.toUpperCase() ?? 'A speaker';
 
 const issuesOf = (a: Attempt) => (
   <Box component="ul" sx={{ m: 0, pl: 3 }}>
@@ -84,6 +93,11 @@ export function SplitStatus({ scene, llmConfigured }: Props) {
       {scene.split.dialogueCheck === 'unreadable' && (
         <Typography variant="body2" sx={{ mt: 1 }}>
           A speaker line is not in NAME: format — dialogue check skipped
+        </Typography>
+      )}
+      {scene.split.dialogueCheck === 'unknown_speaker' && (
+        <Typography variant="body2" sx={{ mt: 1 }}>
+          {`${unknownName(scene.text)} is not in the character list — dialogue check skipped`}
         </Typography>
       )}
       {earlier(attempts.slice(0, -1))}

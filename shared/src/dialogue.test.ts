@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { compareDialogue, hasUnparsedCues, parseDialogue } from './dialogue';
+import { compareDialogue, hasUnparsedCues, parseDialogue, unknownSpeaker } from './dialogue';
 import { EXAMPLE_SCENE } from './fixtures';
 import { countWords } from './rules';
 import type { LlmShot } from './schema';
@@ -112,6 +112,19 @@ describe('parseDialogue: formats the review found (C1, I1, I3)', () => {
 });
 
 const IDS = ['claire', 'maya'];
+
+describe('unknownSpeaker (ADR-028)', () => {
+  test('names the first NAME: speaker who is not a character', () => {
+    expect(unknownSpeaker('CLAIRE: Sit.\n\nJOHN: Hi.\n\nWAITER: Wine?', IDS)).toBe('john');
+    expect(unknownSpeaker('LATER THAT NIGHT: the table is empty.', IDS)).toBe('later that night');
+  });
+
+  test('is null when every speaker is a character, or there is no dialogue', () => {
+    expect(unknownSpeaker(EXAMPLE_SCENE, IDS)).toBeNull();
+    expect(unknownSpeaker('FADE IN:\nINT. ROOFTOP\n\nCLAIRE: Sit.', IDS)).toBeNull();
+    expect(unknownSpeaker('INT. ROOFTOP', IDS)).toBeNull();
+  });
+});
 
 describe('hasUnparsedCues', () => {
   test('is false for the assignment scene and for plain transitions', () => {

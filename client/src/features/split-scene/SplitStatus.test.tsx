@@ -105,6 +105,16 @@ describe('SplitStatus', () => {
     expect(screen.queryByText(/No NAME: line dialogue found/)).toBeNull();
   });
 
+  test('a split skipped because a speaker is not a character names that speaker (ADR-028)', () => {
+    show({
+      ...scene({ status: 'done', attempts: [attempt(1, [])], dialogueCheck: 'unknown_speaker' }),
+      text: 'CLAIRE: Sit.\n\nJOHN: Hi.',
+    });
+    expect(
+      screen.getByText('JOHN is not in the character list — dialogue check skipped'),
+    ).toBeTruthy();
+  });
+
   test('a checked split shows no dialogue note', () => {
     show(scene({ status: 'done', attempts: [attempt(1, [])], dialogueCheck: 'ok' }));
     expect(screen.queryByText(/dialogue check skipped/)).toBeNull();
