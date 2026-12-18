@@ -31,6 +31,7 @@ describe('summarizeSplits', () => {
       outcome({ promptVersion: 'bbbb2222' }),
       outcome({ model: null, promptVersion: null }),
     ]);
+
     expect(
       summaries.map((summary) => [summary.model, summary.promptVersion, summary.splits]),
     ).toEqual([
@@ -50,6 +51,7 @@ describe('summarizeSplits', () => {
         attempts: [attempt([WORDS_ERROR]), attempt([DURATION_ERROR]), attempt([WORDS_ERROR])],
       }),
     ]);
+
     expect(summary).toMatchObject({ splits: 3, succeeded: 2, firstPass: 1, attempts: 6 });
     expect(summary.issues).toEqual({ words: 4, duration: 1 });
   });
@@ -65,6 +67,7 @@ describe('summarizeSplits', () => {
       outcome({ status: 'failed', failure: 'Interrupted by server restart', attempts: [] }),
       outcome({ status: 'failed', failure: 'Split failed unexpectedly — try again' }),
     ]);
+
     expect(summary).toMatchObject({ splits: 1, succeeded: 1, infraFailures: 3, attempts: 1 });
     expect(summary.issues).toEqual({});
   });
@@ -75,6 +78,7 @@ describe('summarizeSplits', () => {
       outcome({ attempts: [attempt([], 400, 4000)] }),
       outcome({ attempts: [attempt([], null, 500)] }),
     ]);
+
     expect(summary.tokens).toEqual({ p50: 250, p95: 400 });
     expect(summary.ms).toEqual({ p50: 3000, p95: 4000 });
   });
@@ -85,6 +89,7 @@ describe('summarizeSplits', () => {
       outcome({ shots: 4, editedShots: 1 }),
       outcome({ status: 'failed', failure: 'Validation failed', shots: 0 }),
     ]);
+
     expect(summary).toMatchObject({ shots: 12, editedShots: 3 });
   });
 });
@@ -98,7 +103,9 @@ describe('formatSummaries', () => {
         outcome({ model: null, promptVersion: null, shots: 0 }),
       ]),
     );
+
     const [header, tracked, untracked] = text.split('\n');
+
     expect(header).toMatch(/model · prompt\s+splits\s+success\s+1st pass\s+attempts/);
     expect(tracked).toMatch(/flash-lite · aaaa1111\s+2\s+100% 2\/2\s+50% 1\/2\s+1\.50/);
     expect(tracked).toMatch(/words×1/);
@@ -110,6 +117,7 @@ describe('formatSummaries', () => {
     const text = formatSummaries(
       summarizeSplits([outcome({ model: 'gemini-3.5-flash-lite-preview-long-name' })]),
     );
+
     expect(text.split('\n')[1]).toMatch(
       /^gemini-3\.5-flash-lite-preview-long-name · aaaa1111\s{2,}1\s/,
     );

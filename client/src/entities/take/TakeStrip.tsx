@@ -13,33 +13,69 @@ type Props = {
   pending?: { version: number; selected: boolean; onSelect: () => void };
 };
 
+function takeHint(take: TakeView, takeNumber: number, approved: boolean) {
+  if (take.status === 'error') return `Failed: ${take.error ?? 'no reason given'}`;
+  if (take.beforeEdit) return `Made for v${take.shotVersion}, before the last edit`;
+  if (take.status === 'queued') return 'Waiting in the queue';
+  if (take.status === 'generating') return 'Generating the frame';
+  if (approved) return `Take ${takeNumber} is approved`;
+
+  return `Show take ${takeNumber}`;
+}
+
+function takeIcon(take: TakeView, approved: boolean) {
+  if (take.status === 'queued' || take.status === 'generating') {
+    return <CircularProgress size={12} color="inherit" />;
+  }
+
+  if (approved) return <CheckIcon />;
+
+  return undefined;
+}
+
+function takeColor(take: TakeView, approved: boolean) {
+  if (take.status === 'error') return 'error';
+  if (approved) return 'success';
+
+  return 'primary';
+}
+
 export function TakeStrip({ takes, selectedId, approvedId, onSelect, pending }: Props) {
   const row = useRef<HTMLDivElement>(null);
   // Which ends of the row have takes out of sight: an arrow shows at that end.
   const [hidden, setHidden] = useState({ left: false, right: false });
+
   const measure = () => {
     const element = row.current;
+
     if (!element) return;
+
     setHidden({
       left: element.scrollLeft > 0,
       right: element.scrollLeft + element.clientWidth < element.scrollWidth - 1,
     });
   };
+
   useEffect(() => {
     const element = row.current;
+
     if (!element || typeof ResizeObserver === 'undefined') return;
     // Fires once on observe too, so the arrows are right from the start.
     const observer = new ResizeObserver(() => measure());
+
     observer.observe(element);
     for (const child of element.children) observer.observe(child);
+
     return () => observer.disconnect();
   }, [takes.length, pending]);
+
   // The take on screen is always in sight in the row.
   useEffect(() => {
     row.current
       ?.querySelector('[aria-pressed="true"]')
       ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }, [selectedId]);
+
   const scroll = (dir: 1 | -1) =>
     row.current?.scrollBy({ left: dir * row.current.clientWidth * 0.8, behavior: 'smooth' });
 
@@ -68,22 +104,7 @@ export function TakeStrip({ takes, selectedId, approvedId, onSelect, pending }: 
         }}
       >
         {takes.map((take, index) => (
-          <Hint
-            key={take.id}
-            title={
-              take.status === 'error'
-                ? `Failed: ${take.error ?? 'no reason given'}`
-                : take.beforeEdit
-                  ? `Made for v${take.shotVersion}, before the last edit`
-                  : take.status === 'queued'
-                    ? 'Waiting in the queue'
-                    : take.status === 'generating'
-                      ? 'Generating the frame'
-                      : take.id === approvedId
-                        ? `Take ${index + 1} is approved`
-                        : `Show take ${index + 1}`
-            }
-          >
+          <Hint key={take.id} title={takeHint(take, index + 1, take.id === approvedId)}>
             <Button
               aria-label={`Take ${index + 1}${take.id === approvedId ? ' · approved' : ''}${take.beforeEdit ? ' · before edit' : ''}`}
               // Before an edit: dashed and dimmed, the tooltip says why.
@@ -92,18 +113,10 @@ export function TakeStrip({ takes, selectedId, approvedId, onSelect, pending }: 
                 px: 1,
                 ...(take.beforeEdit && { borderStyle: 'dashed', opacity: 0.6 }),
               }}
-              startIcon={
-                take.status === 'queued' || take.status === 'generating' ? (
-                  <CircularProgress size={12} color="inherit" />
-                ) : take.id === approvedId ? (
-                  <CheckIcon />
-                ) : undefined
-              }
+              startIcon={takeIcon(take, take.id === approvedId)}
               size="small"
               variant={take.id === selectedId ? 'contained' : 'outlined'}
-              color={
-                take.status === 'error' ? 'error' : take.id === approvedId ? 'success' : 'primary'
-              }
+              color={takeColor(take, take.id === approvedId)}
               aria-pressed={take.id === selectedId}
               onClick={() => onSelect(take.id)}
             >

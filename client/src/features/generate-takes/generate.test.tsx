@@ -9,7 +9,9 @@ vi.mock('../../shared/api', async (orig) => ({
   ...(await orig<typeof import('../../shared/api')>()),
   generate: vi.fn(),
 }));
+
 const generateMock = vi.mocked(generate);
+
 beforeEach(() => {
   generateMock.mockReset();
 });
@@ -24,6 +26,7 @@ describe('GenerateAll', () => {
   test('counts shots without takes and sends exactly those', async () => {
     generateMock.mockResolvedValue({ enqueued: 2 });
     const refresh = vi.fn().mockResolvedValue(undefined);
+
     render(<GenerateAll shots={shots} refresh={refresh} />);
     fireEvent.click(screen.getByRole('button', { name: 'Generate all (2)' }));
     await vi.waitFor(() => expect(refresh).toHaveBeenCalled());
@@ -32,6 +35,7 @@ describe('GenerateAll', () => {
 
   test('is disabled when every shot already has takes', () => {
     render(<GenerateAll shots={[makeShot({ status: 'done' })]} refresh={vi.fn()} />);
+
     expect(
       (screen.getByRole('button', { name: 'Generate all (0)' }) as HTMLButtonElement).disabled,
     ).toBe(true);
@@ -42,6 +46,7 @@ describe('GenerateTake', () => {
   test('requests one more take for this shot', async () => {
     generateMock.mockResolvedValue({ enqueued: 1 });
     const refresh = vi.fn().mockResolvedValue(undefined);
+
     render(<GenerateTake shot={makeShot({ id: 'x', status: 'error' })} refresh={refresh} />);
     fireEvent.click(screen.getByRole('button', { name: 'Generate new take' }));
     await vi.waitFor(() => expect(refresh).toHaveBeenCalled());
@@ -50,6 +55,7 @@ describe('GenerateTake', () => {
 
   test('is disabled while the shot has a queued or generating take', () => {
     render(<GenerateTake shot={makeShot({ status: 'generating' })} refresh={vi.fn()} />);
+
     expect(
       (screen.getByRole('button', { name: 'Generate new take' }) as HTMLButtonElement).disabled,
     ).toBe(true);
@@ -58,9 +64,11 @@ describe('GenerateTake', () => {
   test('is disabled with a hint while the shot has a local draft', async () => {
     writeShotDraft('x', { baseVersion: 1, action: 'Changed', line: null });
     render(<GenerateTake shot={makeShot({ id: 'x', status: 'done' })} refresh={vi.fn()} />);
+
     expect(
       (screen.getByRole('button', { name: 'Generate new take' }) as HTMLButtonElement).disabled,
     ).toBe(true);
+
     fireEvent.mouseOver(screen.getByRole('button', { name: 'Generate new take' }).parentElement!);
     expect(await screen.findByText('Save or discard changes first')).toBeTruthy();
   });
@@ -84,6 +92,7 @@ describe('RetryFailed', () => {
   test('counts failed shots and sends exactly those in retry mode', async () => {
     generateMock.mockResolvedValue({ enqueued: 2 });
     const refresh = vi.fn().mockResolvedValue(undefined);
+
     render(<RetryFailed shots={shots} refresh={refresh} />);
     fireEvent.click(screen.getByRole('button', { name: 'Retry failed (2)' }));
     await vi.waitFor(() => expect(refresh).toHaveBeenCalled());
@@ -92,6 +101,7 @@ describe('RetryFailed', () => {
 
   test('is disabled when nothing failed', () => {
     render(<RetryFailed shots={[makeShot({ status: 'done' })]} refresh={vi.fn()} />);
+
     expect(
       (screen.getByRole('button', { name: 'Retry failed (0)' }) as HTMLButtonElement).disabled,
     ).toBe(true);

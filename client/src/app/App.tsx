@@ -46,18 +46,22 @@ export function App() {
   const splitDone = !composing && board?.scene?.split.status === 'done';
   // Selection is kept by id, so background polls never move it; the first shot is the default.
   const selected = board?.shots.find((shot) => shot.id === selectedId) ?? board?.shots[0];
+
   // Prev / next wrap around: from the last shot, next goes to the first.
   const neighbour = (step: number) => {
     const shots = board?.shots ?? [];
+
     if (shots.length < 2) return undefined;
     const currentIndex = shots.findIndex((shot) => shot.id === selected?.id);
     const next = shots[(currentIndex + step + shots.length) % shots.length];
+
     return () => setSelectedId(next.id);
   };
 
   // News floats in a stack at the side, so its arrival never moves the board (ADR-002).
   const summaryScene =
     splitDone && board?.scene && hiddenSummary !== board.scene.id ? board.scene : null;
+
   const toasts = (
     <Toasts>
       {offline && (

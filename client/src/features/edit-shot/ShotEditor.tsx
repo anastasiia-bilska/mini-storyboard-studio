@@ -22,6 +22,13 @@ type Props = {
 
 // The fields start from the local draft, if any, and every change is mirrored to localStorage
 // (ADR-004). Polls never touch them (ADR-002).
+function saveHint(locked: boolean, dirty: boolean) {
+  if (locked) return 'Editing is available after generation finishes';
+  if (dirty) return 'Save the new text; the next takes use it';
+
+  return 'Change the text to save it';
+}
+
 export function ShotEditor({ shot, locked, refresh, onClose }: Props) {
   const [initial] = useState(() => readShotDraft(shot.id));
   const [action, setAction] = useState(initial?.action ?? shot.action);
@@ -35,10 +42,13 @@ export function ShotEditor({ shot, locked, refresh, onClose }: Props) {
   const line = speakerId ? { speaker: speakerId, text: lineText } : null;
   const actionError = action.trim() === '' ? 'Action is required' : null;
   const lineIssues = validateShotEdit({ action, line }, shot);
+
   const lineError =
     lineIssues.length > 0 ? lineIssues.map((issue) => issue.message).join('; ') : null;
+
   const same = (actionText: string, dialogueLine: typeof line) =>
     actionText === shot.action && JSON.stringify(dialogueLine) === JSON.stringify(shot.line);
+
   const dirty = !same(action, line);
   const baseVersion = () => readShotDraft(shot.id)?.baseVersion ?? shot.version;
 
@@ -46,13 +56,16 @@ export function ShotEditor({ shot, locked, refresh, onClose }: Props) {
     const nextAction = next.action ?? action;
     const nextSpeaker = next.speakerId === undefined ? speakerId : next.speakerId;
     const nextText = next.lineText ?? lineText;
+
     setAction(nextAction);
     setSpeakerId(nextSpeaker);
     setLineText(nextText);
     const nextLine = nextSpeaker ? { speaker: nextSpeaker, text: nextText } : null;
+
     if (same(nextAction, nextLine)) return clearShotDraft(shot.id);
     writeShotDraft(shot.id, { baseVersion: baseVersion(), action: nextAction, line: nextLine });
   }
+
   function reset() {
     clearShotDraft(shot.id);
     setAction(shot.action);
@@ -60,6 +73,7 @@ export function ShotEditor({ shot, locked, refresh, onClose }: Props) {
     setLineText(shot.line?.text ?? '');
     setStale(false);
   }
+
   const nameOf = (id: string) => CHARACTERS.find((character) => character.id === id)?.name ?? id;
 
   return (
@@ -156,15 +170,7 @@ export function ShotEditor({ shot, locked, refresh, onClose }: Props) {
       {error && <Alert severity="error">{error}</Alert>}
       {/* Save first, then Cancel, as in the design (06-edit). */}
       <Stack direction="row" spacing={1}>
-        <Hint
-          title={
-            locked
-              ? 'Editing is available after generation finishes'
-              : dirty
-                ? 'Save the new text; the next takes use it'
-                : 'Change the text to save it'
-          }
-        >
+        <Hint title={saveHint(locked, dirty)}>
           <Button
             variant="contained"
             loading={busy}
@@ -183,6 +189,7 @@ export function ShotEditor({ shot, locked, refresh, onClose }: Props) {
                     return setStale(true);
                   throw error;
                 }
+
                 clearShotDraft(shot.id);
                 await refresh();
                 onClose?.();

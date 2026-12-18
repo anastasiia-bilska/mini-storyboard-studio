@@ -38,6 +38,7 @@ export function createGeminiClient(opts: {
   return async (system, messages) => {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
+
     const timeout = new Promise<never>((_resolve, reject) => {
       timer = setTimeout(() => {
         // Reject first: abort() makes fetch reject too, and the timeout must win the race.
@@ -45,6 +46,7 @@ export function createGeminiClient(opts: {
         controller.abort();
       }, timeoutMs);
     });
+
     const request = doFetch(url, {
       method: 'POST',
       signal: controller.signal,
@@ -67,27 +69,35 @@ export function createGeminiClient(opts: {
         if (err instanceof LlmCallError) throw err;
         throw new LlmCallError('network', `network error: ${(err as Error).message}`);
       };
+
       const res = await Promise.race([request, timeout]).catch(asCallError);
       const raw = await Promise.race([res.text(), timeout]).catch(asCallError);
       let body: GeminiBody;
+
       try {
         body = JSON.parse(raw) as GeminiBody;
       } catch {
         if (!res.ok) throw new LlmCallError('http', `HTTP ${res.status} ${res.statusText}`.trim());
         throw new LlmCallError('response', 'response is not JSON');
       }
+
       if (!res.ok) {
         const detail = body.error?.message ?? res.statusText;
+
         throw new LlmCallError('http', `HTTP ${res.status}${detail ? `: ${detail}` : ''}`);
       }
+
       // Blocked, cut off or empty: no answer to correct, so a failed call, not an attempt.
       const candidate = body.candidates?.[0];
       const text = (candidate?.content?.parts ?? []).map((part) => part.text ?? '').join('');
       const stop = candidate?.finishReason ?? 'STOP';
+
       if (!candidate || stop !== 'STOP' || !text) {
         const why = body.promptFeedback?.blockReason ?? (stop !== 'STOP' ? stop : 'empty');
+
         throw new LlmCallError('response', `no usable answer: ${why}`);
       }
+
       return { text, tokens: body.usageMetadata?.totalTokenCount ?? null };
     } finally {
       clearTimeout(timer);

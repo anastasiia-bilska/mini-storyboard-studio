@@ -15,6 +15,7 @@ test('shows progress, counters and the number of shots still to generate', () =>
       makeShot({ id: 'c', status: 'error' }),
     ],
   } as BoardSnapshot;
+
   render(<BoardHeader board={board} refresh={vi.fn()} />);
   expect(screen.getByText('4 of 9 shots approved')).toBeTruthy();
   expect(screen.getByText('2 generating · 1 queued · 3 failed')).toBeTruthy();
@@ -25,6 +26,7 @@ test('shows progress, counters and the number of shots still to generate', () =>
 test('bulk actions leave out shots with a local draft and say how many', () => {
   writeShotDraft('a', { baseVersion: 1, action: 'Changed', line: null });
   writeShotDraft('c', { baseVersion: 1, action: 'Changed', line: null });
+
   const board = {
     progress: { approved: 0, total: 4 },
     counts: { queued: 0, generating: 0, failed: 2 },
@@ -35,6 +37,7 @@ test('bulk actions leave out shots with a local draft and say how many', () => {
       makeShot({ id: 'd', status: 'error' }),
     ],
   } as BoardSnapshot;
+
   render(<BoardHeader board={board} refresh={vi.fn()} />);
   expect(screen.getByRole('button', { name: 'Generate all (1)' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Retry failed (1)' })).toBeTruthy();
@@ -43,11 +46,13 @@ test('bulk actions leave out shots with a local draft and say how many', () => {
 
 test('one skipped shot is singular', () => {
   writeShotDraft('a', { baseVersion: 1, action: 'Changed', line: null });
+
   const board = {
     progress: { approved: 0, total: 1 },
     counts: { queued: 0, generating: 0, failed: 0 },
     shots: [makeShot({ id: 'a', status: 'not_started' })],
   } as BoardSnapshot;
+
   render(<BoardHeader board={board} refresh={vi.fn()} />);
   expect(screen.getByText('1 shot with unsaved changes skipped')).toBeTruthy();
 });
@@ -71,6 +76,7 @@ test('Scene & history shows the scene text and the split attempts', () => {
       },
     },
   } as unknown as BoardSnapshot;
+
   render(<BoardHeader board={board} refresh={vi.fn()} />);
   fireEvent.click(screen.getByRole('button', { name: 'Scene & history' }));
   expect(screen.getByText('MAYA waits.')).toBeTruthy();

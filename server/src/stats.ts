@@ -52,6 +52,7 @@ export function summarizeSplits(outcomes: SplitOutcome[]): SplitSummary[] {
 
   for (const outcome of outcomes) {
     const key = `${outcome.model} ${outcome.promptVersion}`;
+
     groups.set(key, [...(groups.get(key) ?? []), outcome]);
   }
 
@@ -66,15 +67,19 @@ function summarizeGroup(group: SplitOutcome[]): SplitSummary {
   for (const outcome of modelOutcomes) {
     for (const error of outcome.attempts.flatMap((attempt) => attempt.errors)) {
       const rule = issueRule(error);
+
       issues[rule] = (issues[rule] ?? 0) + 1;
     }
   }
 
   const tokensPerSplit = modelOutcomes.flatMap((outcome) => {
     const known = outcome.attempts.filter((attempt) => attempt.tokens !== null);
+
     if (known.length === 0) return [];
+
     return [known.reduce((sum, attempt) => sum + (attempt.tokens ?? 0), 0)];
   });
+
   const msPerSplit = modelOutcomes.map((outcome) =>
     outcome.attempts.reduce((sum, attempt) => sum + attempt.ms, 0),
   );
@@ -101,6 +106,7 @@ function percentiles(values: number[]): Percentiles {
 
   const sorted = [...values].sort((left, right) => left - right);
   const at = (share: number) => sorted[Math.ceil(share * sorted.length) - 1];
+
   return { p50: at(0.5), p95: at(0.95) };
 }
 
@@ -125,9 +131,11 @@ export function formatSummaries(summaries: SplitSummary[]): string {
 
 export function formatTable(titles: string[], rows: string[][]): string {
   const lines = [titles, ...rows];
+
   const widths = titles.map(
     (_title, column) => Math.max(...lines.map((cells) => cells[column].length)) + COLUMN_GAP,
   );
+
   return lines
     .map((cells) =>
       cells
@@ -140,21 +148,26 @@ export function formatTable(titles: string[], rows: string[][]): string {
 
 function groupLabel(summary: SplitSummary): string {
   if (summary.model === null && summary.promptVersion === null) return UNTRACKED_LABEL;
+
   return `${summary.model ?? '?'} · ${summary.promptVersion ?? '?'}`;
 }
 
 function share(part: number, whole: number): string {
   if (whole === 0) return '-';
+
   return `${Math.round((part / whole) * 100)}% ${part}/${whole}`;
 }
 
 function formatIssues(issues: SplitSummary['issues']): string {
   const entries = Object.entries(issues).sort(([, left], [, right]) => right - left);
+
   if (entries.length === 0) return '-';
+
   return entries.map(([rule, count]) => `${rule}×${count}`).join(' ');
 }
 
 function pair(values: Percentiles, format: (value: number) => string): string {
   if (values.p50 === null || values.p95 === null) return '-';
+
   return `${format(values.p50)}/${format(values.p95)}`;
 }

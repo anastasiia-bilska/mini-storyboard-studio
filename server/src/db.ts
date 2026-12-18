@@ -81,19 +81,25 @@ const toTake = (row: Row): Take => ({
 export function openDb(path: string) {
   mkdirSync(dirname(path), { recursive: true });
   const sql = new DatabaseSync(path);
+
   sql.exec(SCHEMA);
+
   const seed = sql.prepare(
     'INSERT OR IGNORE INTO characters (id, name, look, outfit) VALUES (?, ?, ?, ?)',
   );
+
   for (const character of CHARACTERS)
     seed.run(character.id, character.name, character.look, character.outfit);
+
   // A name Anya gave the scene; null = derived from its text. Added later, so older files get it here.
   const addColumn = (table: string, column: string) => {
     const cols = (sql.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map(
       (column) => column.name,
     );
+
     if (!cols.includes(column)) sql.exec(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT`);
   };
+
   addColumn('scenes', 'title');
   // The shot's text a take was made from, as JSON {action, line}; null on takes made before it was kept.
   addColumn('takes', 'shot_text');
@@ -103,13 +109,17 @@ export function openDb(path: string) {
 
   // Not re-entrant on purpose: a nested call would silently join the outer transaction.
   let open = false;
+
   const tx = <T>(fn: () => T): T => {
     if (open) throw new Error('Nested transaction');
     open = true;
     sql.exec('BEGIN');
+
     try {
       const result = fn();
+
       sql.exec('COMMIT');
+
       return result;
     } catch (err) {
       sql.exec('ROLLBACK');
@@ -124,11 +134,13 @@ export function openDb(path: string) {
 
     createScene(text: string, now: number, source?: SplitSource): string {
       const id = randomUUID();
+
       sql
         .prepare(
           "INSERT INTO scenes (id, text, created_at, split_status, model, prompt_version) VALUES (?, ?, ?, 'running', ?, ?)",
         )
         .run(id, text, now, source?.model ?? null, source?.promptVersion ?? null);
+
       return id;
     },
 
@@ -144,6 +156,7 @@ export function openDb(path: string) {
            GROUP BY s.id ORDER BY s.created_at, s.rowid`,
         )
         .all();
+
       return rows.map((row) => ({
         status: row.status as SplitOutcome['status'],
         failure: (row.failure as string | null) ?? null,
@@ -187,14 +200,18 @@ export function openDb(path: string) {
 
     getScene(id: string): { id: string; text: string; split: SplitRecord } | null {
       const row = sql.prepare('SELECT * FROM scenes WHERE id = ?').get(id);
+
       if (!row) return null;
+
       const split: SplitRecord = {
         status: row.split_status as SplitRecord['status'],
         attempts: JSON.parse(row.attempts as string),
         failure: (row.split_failure as string | null) ?? null,
         currentAttempt: row.current_attempt as number,
       };
+
       if (row.dialogue_check) split.dialogueCheck = row.dialogue_check as DialogueCheck;
+
       return { id: row.id as string, text: row.text as string, split };
     },
 
@@ -226,6 +243,7 @@ export function openDb(path: string) {
       const insert = sql.prepare(
         'INSERT INTO shots (id, scene_id, n, duration, characters, extras, action, line, title, shot_type, setting) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       );
+
       // Numbered by position: the model's `n` can repeat or skip.
       // No transaction of its own: the caller wraps it in tx() together with the split status.
       shots.forEach((shot, index) => {
@@ -260,6 +278,7 @@ export function openDb(path: string) {
 
     getShot(id: string): Shot | null {
       const row = sql.prepare('SELECT * FROM shots WHERE id = ?').get(id);
+
       return row ? toShot(row) : null;
     },
 
@@ -273,6 +292,7 @@ export function openDb(path: string) {
 
     getTake(id: string): Take | null {
       const row = sql.prepare('SELECT * FROM takes WHERE id = ?').get(id);
+
       return row ? toTake(row) : null;
     },
 
@@ -286,6 +306,7 @@ export function openDb(path: string) {
 
     insertTake(shotId: string, shotVersion: number, now: number): Take {
       const id = randomUUID();
+
       sql
         // Keeps the shot's text with the take, so a take made before an edit still shows its own text.
         .prepare(
@@ -294,6 +315,7 @@ export function openDb(path: string) {
            FROM shots WHERE id = ?`,
         )
         .run(id, shotId, shotVersion, now, shotId);
+
       return toTake(sql.prepare('SELECT * FROM takes WHERE id = ?').get(id)!);
     },
 
@@ -305,8 +327,11 @@ export function openDb(path: string) {
         startedAt: 'started_at',
         finishedAt: 'finished_at',
       } as const;
+
       const keys = Object.keys(patch) as (keyof TakePatch)[];
+
       if (keys.length === 0) return;
+
       sql
         .prepare(
           `UPDATE takes SET ${keys.map((key) => `${cols[key]} = ?`).join(', ')} WHERE id = ?`,
@@ -343,6 +368,7 @@ export function openDb(path: string) {
       sql.close();
     },
   };
+
   return db;
 }
 

@@ -95,5 +95,6 @@ export const testModeDecide =
   (take) => {
     const shot = db.getShot(take.shotId);
     const first = db.listTakes(take.shotId)[0]?.id === take.id;
+
     return { ms: 50 + random() * 150, fail: first && (shot?.n === 2 || shot?.n === 5) };
   };

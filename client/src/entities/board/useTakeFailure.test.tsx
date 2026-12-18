@@ -9,14 +9,17 @@ const board = (takes: ReturnType<typeof makeTake>[]) =>
 
 test('a take that fails while watched raises a notification; one failed before load does not', () => {
   const failed = makeTake({ id: 'b', status: 'error', imageUrl: null });
+
   const { result, rerender } = renderHook(({ snapshot }) => useTakeFailure(snapshot), {
     initialProps: { snapshot: board([makeTake({ id: 'a' }), failed]) },
   });
+
   expect(result.current.failures).toEqual([]);
 
   rerender({
     snapshot: board([makeTake({ id: 'a' }), failed, makeTake({ id: 'c', status: 'generating' })]),
   });
+
   rerender({
     snapshot: board([
       makeTake({ id: 'a' }),
@@ -24,6 +27,7 @@ test('a take that fails while watched raises a notification; one failed before l
       makeTake({ id: 'c', status: 'error', imageUrl: null }),
     ]),
   });
+
   expect(result.current.failures).toEqual([
     {
       id: 'c',

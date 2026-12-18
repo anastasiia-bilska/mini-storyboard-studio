@@ -46,6 +46,7 @@ export async function runEval(
         { sceneText: evalCase.scene, characters: CHARACTERS },
         () => {},
       );
+
       const checkFailures = result.ok
         ? evalCase.checks.flatMap((check) => check(result.shots) ?? [])
         : [];
@@ -79,6 +80,7 @@ export function formatCaseTable(runs: EvalRun[]): string {
     const succeeded = caseRuns.filter((run) => run.outcome.status === 'done');
     const firstPass = succeeded.filter((run) => run.outcome.attempts.length === 1);
     const clean = succeeded.filter((run) => run.checkFailures.length === 0);
+
     return [
       caseName,
       `${succeeded.length}/${caseRuns.length}`,
@@ -94,13 +96,16 @@ export function formatCaseTable(runs: EvalRun[]): string {
 /** Why a split failed, or what its checks found. */
 function problemsOf(run: EvalRun): string[] {
   if (run.outcome.failure !== null) return [shortReason(run.outcome.failure)];
+
   return run.checkFailures;
 }
 
 function shortReason(failure: string): string {
   const firstLine = failure.split('\n')[0];
   const clause = firstLine.split(',')[0].slice(0, MAX_REASON_LENGTH).trimEnd();
+
   if (clause === firstLine) return clause;
+
   return `${clause}…`;
 }
 
@@ -108,7 +113,9 @@ function countFailures(failures: string[]): string {
   if (failures.length === 0) return '-';
 
   const counts = new Map<string, number>();
+
   for (const failure of failures) counts.set(failure, (counts.get(failure) ?? 0) + 1);
+
   return [...counts].map(([failure, count]) => `${failure} ×${count}`).join('; ');
 }
 
@@ -120,23 +127,28 @@ async function main() {
   }
 
   const apiKey = process.env.GEMINI_API_KEY;
+
   if (!apiKey) {
     console.error(
       'GEMINI_API_KEY is not set. Add it to .env in the project root (see .env.example).',
     );
+
     process.exit(1);
   }
 
   const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+
   console.log(
     `Model ${model} · prompt ${PROMPT_VERSION} · ${EVAL_CASES.length} cases × ${RUNS_PER_CASE} runs\n`,
   );
+
   const runs = await runEval(
     { llm: createGeminiClient({ apiKey, model }), now: Date.now, sleep },
     EVAL_CASES,
     RUNS_PER_CASE,
     { model, promptVersion: PROMPT_VERSION },
   );
+
   console.log(formatCaseTable(runs));
   console.log('');
   console.log(formatSummaries(summarizeSplits(runs.map((run) => run.outcome))));

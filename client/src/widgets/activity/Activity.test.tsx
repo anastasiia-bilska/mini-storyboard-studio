@@ -11,6 +11,7 @@ const failed: ActivityItem = {
 
 test('the bell lists this session’s news; Open shot jumps to the shot', () => {
   const onOpenShot = vi.fn();
+
   render(<Activity items={[failed]} onOpenShot={onOpenShot} />);
   fireEvent.click(screen.getByRole('button', { name: 'Open activity' }));
   expect(screen.getByText('Shot 5 · Take 2 failed.')).toBeTruthy();

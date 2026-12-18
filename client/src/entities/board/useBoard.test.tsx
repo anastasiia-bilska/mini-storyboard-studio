@@ -24,12 +24,14 @@ beforeEach(() => {
   vi.useFakeTimers();
   getBoardMock.mockReset();
 });
+
 afterEach(() => vi.useRealTimers());
 
 describe('useBoard', () => {
   test('loads the board on mount and then every 1500 ms', async () => {
     getBoardMock.mockResolvedValue(snapshot(0));
     const { result } = renderHook(() => useBoard(null));
+
     await flush();
     expect(result.current.board?.progress.approved).toBe(0);
     expect(getBoardMock).toHaveBeenCalledTimes(1);
@@ -43,6 +45,7 @@ describe('useBoard', () => {
   test('passes the scene id to the request and reloads when it changes', async () => {
     getBoardMock.mockResolvedValue(snapshot(0));
     const { rerender } = renderHook(({ id }) => useBoard(id), { initialProps: { id: 'a' } });
+
     await flush();
     expect(getBoardMock).toHaveBeenLastCalledWith('a');
     rerender({ id: 'b' });
@@ -53,6 +56,7 @@ describe('useBoard', () => {
   test('a failed request sets offline, keeps the last board and polling continues until it recovers', async () => {
     getBoardMock.mockResolvedValue(snapshot(2));
     const { result } = renderHook(() => useBoard(null));
+
     await flush();
     expect(result.current.offline).toBe(false);
 
@@ -70,6 +74,7 @@ describe('useBoard', () => {
   test('refresh() fetches right away without waiting for the next tick', async () => {
     getBoardMock.mockResolvedValue(snapshot(0));
     const { result } = renderHook(() => useBoard(null));
+
     await flush();
 
     getBoardMock.mockResolvedValue(snapshot(1));
@@ -79,6 +84,7 @@ describe('useBoard', () => {
 
   test('a slow older response does not overwrite a newer one', async () => {
     let resolveSlow!: (snapshot: BoardSnapshot) => void;
+
     getBoardMock.mockReturnValueOnce(new Promise((resolve) => (resolveSlow = resolve)));
     const { result } = renderHook(() => useBoard(null));
 
@@ -93,6 +99,7 @@ describe('useBoard', () => {
   test('stops polling after unmount', async () => {
     getBoardMock.mockResolvedValue(snapshot(0));
     const { unmount } = renderHook(() => useBoard(null));
+
     await flush();
     unmount();
     await act(() => vi.advanceTimersByTimeAsync(5000));

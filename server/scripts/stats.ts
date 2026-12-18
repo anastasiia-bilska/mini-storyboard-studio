@@ -23,6 +23,7 @@ if (!existsSync(dbPath)) {
 }
 
 const db = openDb(dbPath);
+
 console.log(`Splits in ${dbPath}\n`);
 console.log(formatSummaries(summarizeSplits(db.listSplitOutcomes())));
 db.close();

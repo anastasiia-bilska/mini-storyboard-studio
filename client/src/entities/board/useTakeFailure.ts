@@ -28,12 +28,15 @@ export function useTakeFailure(board: BoardSnapshot | null) {
     const before = seen.current;
     const now = new Map<string, string>();
     const fresh: TakeFailure[] = [];
+
     for (const shot of board.shots) {
       for (const [index, take] of shot.takes.entries()) {
         now.set(take.id, take.status);
         const was = before?.get(take.id);
+
         if (take.status !== 'error' || (was !== 'queued' && was !== 'generating')) continue;
         const doneIndex = shot.takes.findIndex((candidate) => candidate.status === 'done');
+
         fresh.push({
           id: take.id,
           shotId: shot.id,
@@ -46,6 +49,7 @@ export function useTakeFailure(board: BoardSnapshot | null) {
         });
       }
     }
+
     seen.current = now;
     if (!fresh.length) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reacts to a new poll result

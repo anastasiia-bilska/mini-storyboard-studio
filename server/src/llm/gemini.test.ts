@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { createGeminiClient, LlmCallError } from './gemini';
 
 const KEY = 'test-key-123';
+
 type Call = { url: string; init: RequestInit };
 
 const okResponse = () =>
@@ -18,10 +19,13 @@ function client(
   timeoutMs?: number,
 ) {
   const calls: Call[] = [];
+
   const fetch = ((url: string, init: RequestInit) => {
     calls.push({ url, init });
+
     return fetchImpl(url, init);
   }) as typeof globalThis.fetch;
+
   return {
     llm: createGeminiClient({ apiKey: KEY, model: 'gemini-test', timeoutMs, fetch }),
     calls,
@@ -40,6 +44,7 @@ describe('createGeminiClient', () => {
 
   test('sends the key only in the x-goog-api-key header', async () => {
     const { llm, calls } = client(async () => okResponse());
+
     await llm('system', [{ role: 'user', text: 'scene' }]);
 
     expect(new Headers(calls[0].init.headers).get('x-goog-api-key')).toBe(KEY);
@@ -50,6 +55,7 @@ describe('createGeminiClient', () => {
   test('a call that never finishes fails with reason timeout', async () => {
     const { llm } = client(() => new Promise<Response>(() => {}), 10);
     const err = await llm('system', []).catch((error) => error);
+
     expect(err).toBeInstanceOf(LlmCallError);
     expect(err.reason).toBe('timeout');
   });
@@ -64,9 +70,12 @@ describe('createGeminiClient', () => {
         ),
       10,
     );
+
     const unhandled: unknown[] = [];
     const onUnhandled = (reason: unknown) => unhandled.push(reason);
+
     process.on('unhandledRejection', onUnhandled);
+
     try {
       expect(await llm('system', []).catch((error) => error)).toMatchObject({ reason: 'timeout' });
       await new Promise((resolve) => setTimeout(resolve, 20));
@@ -80,7 +89,9 @@ describe('createGeminiClient', () => {
     const { llm } = client(
       async () => new Response('{}', { status: 429, statusText: 'Too Many Requests' }),
     );
+
     const err = await llm('system', []).catch((error) => error);
+
     expect(err).toMatchObject({ reason: 'http' });
     expect(err.message).toContain('429');
     expect(err.message).not.toContain(KEY);
@@ -90,6 +101,7 @@ describe('createGeminiClient', () => {
     const body = JSON.stringify({ error: { code: 400, message: 'API key not valid.' } });
     const { llm } = client(async () => new Response(body, { status: 400 }));
     const err = await llm('system', []).catch((error) => error);
+
     expect(err).toMatchObject({ reason: 'http' });
     expect(err.message).toBe('HTTP 400: API key not valid.');
   });
@@ -97,6 +109,7 @@ describe('createGeminiClient', () => {
   test('a 200 that is not JSON fails as a call, not as a SyntaxError', async () => {
     const { llm } = client(async () => new Response('<html>proxy</html>', { status: 200 }));
     const err = await llm('system', []).catch((error) => error);
+
     expect(err).toBeInstanceOf(LlmCallError);
     expect(err).toMatchObject({ reason: 'response', message: 'response is not JSON' });
   });
@@ -112,6 +125,7 @@ describe('createGeminiClient', () => {
   ])('a blocked, cut off or empty answer fails as a call (%#)', async (body, why) => {
     const { llm } = client(async () => new Response(JSON.stringify(body), { status: 200 }));
     const err = await llm('system', []).catch((error) => error);
+
     expect(err).toBeInstanceOf(LlmCallError);
     expect(err).toMatchObject({ reason: 'response', message: `no usable answer: ${why}` });
   });
@@ -120,7 +134,9 @@ describe('createGeminiClient', () => {
     const broken = new ReadableStream({
       start: (controller) => controller.error(new TypeError('terminated')),
     });
+
     const { llm } = client(async () => new Response(broken, { status: 200 }));
+
     expect(await llm('system', []).catch((error) => error)).toMatchObject({ reason: 'network' });
   });
 
@@ -128,6 +144,7 @@ describe('createGeminiClient', () => {
     const { llm } = client(async () => {
       throw new TypeError('fetch failed');
     });
+
     expect(await llm('system', []).catch((error) => error)).toMatchObject({ reason: 'network' });
   });
 });

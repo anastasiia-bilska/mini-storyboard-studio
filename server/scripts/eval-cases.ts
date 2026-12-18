@@ -23,7 +23,9 @@ const sceneLine = (scene: string, speaker: string): string => {
   const line = sceneDialogue(scene, ['maya', 'claire']).lines.find(
     (candidate) => candidate.speaker === speaker,
   );
+
   if (!line) throw new Error(`No line of ${speaker} in the eval scene`);
+
   return line.text;
 };
 
@@ -32,6 +34,7 @@ export const CHECKS = {
     (characterId: string): ShotCheck =>
     (shots) => {
       if (!shots[0]?.characters.includes(characterId)) return null;
+
       return `${characterId} is in shot 1 before entering`;
     },
 
@@ -39,12 +42,15 @@ export const CHECKS = {
     (pattern: RegExp, who: string): ShotCheck =>
     (shots) => {
       if (shots.some((shot) => shot.extras.some((extra) => pattern.test(extra)))) return null;
+
       return `${who} is in no shot's extras`;
     },
 
   noLines: ((shots) => {
     const index = shots.findIndex((shot) => shot.line !== null);
+
     if (index === -1) return null;
+
     return `shot ${index + 1} has a line, but the scene has no dialogue`;
   }) as ShotCheck,
 
@@ -54,7 +60,9 @@ export const CHECKS = {
       const stranger = shots
         .flatMap((shot) => shot.characters)
         .find((id) => !characterIds.includes(id));
+
       if (!stranger) return null;
+
       return `${stranger} is in a shot but not in the scene`;
     },
 
@@ -62,8 +70,10 @@ export const CHECKS = {
   settingChanges: ((shots) => {
     const first = shots[0]?.setting?.trim().toLowerCase();
     const last = shots.at(-1)?.setting?.trim().toLowerCase();
+
     if (!first || !last) return 'the first or the last shot has no setting';
     if (first === last) return 'the setting is the same before and after the time jump';
+
     return null;
   }) as ShotCheck,
 
@@ -71,7 +81,9 @@ export const CHECKS = {
     (pattern: RegExp, who: string): ShotCheck =>
     (shots) => {
       const shot = shots.find((candidate) => candidate.line && pattern.test(candidate.line.text));
+
       if (!shot?.line) return null;
+
       return `${who}'s line is given to ${shot.line.speaker}`;
     },
 
@@ -79,7 +91,9 @@ export const CHECKS = {
   // improvement loop, not a model error (ADR-033).
   noParentheticals: ((shots) => {
     const index = shots.findIndex((shot) => shot.line?.text.includes('('));
+
     if (index === -1) return null;
+
     return `shot ${index + 1} keeps a parenthetical in its line`;
   }) as ShotCheck,
 
@@ -91,14 +105,19 @@ export const CHECKS = {
     (speaker: string, sceneLine: string): ShotCheck =>
     (shots) => {
       const wholeLine = normalized(sceneLine);
+
       const indexes = shots.flatMap((shot, index) => {
         if (shot.line?.speaker !== speaker) return [];
+
         return wholeLine.includes(normalized(shot.line.text)) ? [index] : [];
       });
+
       const isContiguous = indexes.every(
         (index, position) => position === 0 || index === indexes[position - 1] + 1,
       );
+
       if (isContiguous) return null;
+
       return `${speaker}'s line is broken by another shot (shots ${shotNumbers(indexes)})`;
     },
 };

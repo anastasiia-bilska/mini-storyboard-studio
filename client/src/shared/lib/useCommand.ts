@@ -4,9 +4,11 @@ import { useCallback, useState } from 'react';
 export function useCommand() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
   const run = useCallback(async (command: () => Promise<unknown>) => {
     setBusy(true);
     setError(null);
+
     try {
       await command();
     } catch (error) {
@@ -15,5 +17,6 @@ export function useCommand() {
       setBusy(false);
     }
   }, []);
+
   return { run, busy, error };
 }

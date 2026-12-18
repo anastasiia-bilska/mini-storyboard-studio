@@ -26,10 +26,12 @@ const progress = (scene: Props['scenes'][number]) =>
 // Minimal catalogue (ADR-010): no search, paging, rename or delete.
 export function SceneSwitcher({ scenes, currentId, onOpen, onNew }: Props) {
   const [open, setOpen] = useState(false);
+
   const pick = (action: () => void) => () => {
     setOpen(false);
     action();
   };
+
   return (
     <>
       <Hint title="Open another scene or start a new one">

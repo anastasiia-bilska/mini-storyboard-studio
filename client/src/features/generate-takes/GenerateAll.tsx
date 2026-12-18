@@ -10,6 +10,7 @@ export function GenerateAll({ shots, refresh }: Props) {
   // An approved shot is finished, even when its take is from before an edit (ADR-031).
   const todo = shots.filter((shot) => shot.status === 'not_started' && !shot.approvedTakeId);
   const { run, busy, error } = useCommand();
+
   return (
     <>
       <Hint title="Generate a take for every shot that has none for its current text">
@@ -25,6 +26,7 @@ export function GenerateAll({ shots, refresh }: Props) {
                 todo.map((shot) => shot.id),
                 'all',
               );
+
               await refresh();
             })
           }

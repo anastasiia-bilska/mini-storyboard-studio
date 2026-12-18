@@ -55,6 +55,7 @@ export function SplitStatus({ scene, llmConfigured, onClose }: Props) {
       </Alert>
     );
   }
+
   if (!scene) return null;
 
   const { status, attempts, failure, currentAttempt } = scene.split;
@@ -72,9 +73,11 @@ export function SplitStatus({ scene, llmConfigured, onClose }: Props) {
 
   if (status === 'failed') {
     const last = attempts[attempts.length - 1];
+
     if (failure !== VALIDATION_FAILED || !last) {
       return <Alert severity="error">{failure ?? 'Splitting failed'}</Alert>;
     }
+
     return (
       <Alert severity="error">
         <AlertTitle>
@@ -90,6 +93,7 @@ export function SplitStatus({ scene, llmConfigured, onClose }: Props) {
   }
 
   if (attempts.length === 0) return null;
+
   return (
     <Alert severity="success" onClose={onClose}>
       {formatAttemptSummary(attempts)}

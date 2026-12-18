@@ -22,6 +22,7 @@ const board = (over: Partial<BoardSnapshot> = {}): BoardSnapshot => ({
   counts: { queued: 0, generating: 0, failed: 0 },
   ...over,
 });
+
 const failedBoard = (): BoardSnapshot =>
   board({
     scene: {
@@ -39,9 +40,12 @@ const failedBoard = (): BoardSnapshot =>
 const setup = (board: BoardSnapshot) => {
   const onSceneCreated = vi.fn();
   const refresh = vi.fn().mockResolvedValue(undefined);
+
   render(<SplitScene board={board} onSceneCreated={onSceneCreated} refresh={refresh} />);
+
   return { onSceneCreated, refresh };
 };
+
 const field = () => screen.getByLabelText('Scene text') as HTMLTextAreaElement;
 const button = (name: string) => screen.getByRole('button', { name }) as HTMLButtonElement;
 
@@ -67,6 +71,7 @@ describe('SplitScene', () => {
   test('Split into shots sends the text and reports the new scene id', async () => {
     createSceneMock.mockResolvedValue({ sceneId: 's9' });
     const { onSceneCreated } = setup(board());
+
     fireEvent.change(field(), { target: { value: 'EXT. ROOFTOP' } });
     fireEvent.click(button('Split into shots'));
     await vi.waitFor(() => expect(onSceneCreated).toHaveBeenCalledWith('s9'));
@@ -97,6 +102,7 @@ describe('SplitScene', () => {
         },
       }),
     );
+
     expect(field().disabled).toBe(true);
     expect(field().value).toBe('EXT. ROOFTOP');
     expect(button('Split into shots').disabled).toBe(true);
@@ -105,6 +111,7 @@ describe('SplitScene', () => {
   test('after a failure the text comes back and Try again re-splits the stored scene', async () => {
     resplitSceneMock.mockResolvedValue({});
     const { refresh } = setup(failedBoard());
+
     expect(field().value).toBe('EXT. ROOFTOP');
     fireEvent.click(button('Try again'));
     await vi.waitFor(() => expect(refresh).toHaveBeenCalled());
@@ -115,6 +122,7 @@ describe('SplitScene', () => {
   test('Try again re-splits when only surrounding whitespace was added (the server stores trimmed text)', async () => {
     resplitSceneMock.mockResolvedValue({});
     const { refresh } = setup(failedBoard());
+
     fireEvent.change(field(), { target: { value: 'EXT. ROOFTOP\n' } });
     fireEvent.click(button('Try again'));
     await vi.waitFor(() => expect(refresh).toHaveBeenCalled());
@@ -125,6 +133,7 @@ describe('SplitScene', () => {
   test('Try again with edited text creates a new scene instead', async () => {
     createSceneMock.mockResolvedValue({ sceneId: 's2' });
     const { onSceneCreated } = setup(failedBoard());
+
     fireEvent.change(field(), { target: { value: 'EXT. ROOFTOP, fixed' } });
     fireEvent.click(button('Try again'));
     await vi.waitFor(() => expect(onSceneCreated).toHaveBeenCalledWith('s2'));
@@ -136,6 +145,7 @@ describe('SplitScene', () => {
 describe('SplitScene draft (ADR-004)', () => {
   test('the typed scene text is restored after a reload', () => {
     const first = render(<SplitScene board={board()} onSceneCreated={vi.fn()} refresh={vi.fn()} />);
+
     fireEvent.change(field(), { target: { value: 'INT. KITCHEN' } });
     first.unmount();
 
@@ -166,6 +176,7 @@ describe('SplitScene draft (ADR-004)', () => {
     const first = render(
       <SplitScene board={failedBoard()} onSceneCreated={vi.fn()} refresh={vi.fn()} />,
     );
+
     fireEvent.change(field(), { target: { value: 'EXT. ROOFTOP, FIXED' } });
     first.unmount();
 

@@ -7,19 +7,25 @@ import { CheckIcon, CloseIcon, Hint } from '../../shared/ui';
 
 type Props = { shot: ShotView; take: TakeView | null; refresh: () => Promise<void> };
 
+function approveHint(take: TakeView | null, approved: boolean) {
+  if (approved) return 'This take is the final frame of the shot';
+  if (!take) return 'Generate a take first';
+  if (take.status !== 'done') return 'Only a finished take can be approved';
+
+  if (take.beforeEdit) {
+    return `Use this take, made for v${take.shotVersion} before the last edit, as the final frame`;
+  }
+
+  return 'Use this take as the final frame of the shot';
+}
+
 export function ApproveTake({ shot, take, refresh }: Props) {
   const { run, busy, error } = useCommand();
   const approved = take !== null && shot.approvedTakeId === take.id;
   const canApprove = take !== null && take.status === 'done' && !approved;
-  const why = approved
-    ? 'This take is the final frame of the shot'
-    : !take
-      ? 'Generate a take first'
-      : take.status !== 'done'
-        ? 'Only a finished take can be approved'
-        : take.beforeEdit
-          ? `Use this take, made for v${take.shotVersion} before the last edit, as the final frame`
-          : 'Use this take as the final frame of the shot';
+
+  const why = approveHint(take, approved);
+
   // Approve and Remove approval share one row, so approving never changes the panel's height.
   return (
     <>

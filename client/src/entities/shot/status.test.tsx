@@ -20,6 +20,7 @@ describe('shotStatusText', () => {
       status: 'generating',
       takes: [makeTake({ status: 'generating', startedAt: 10_000 })],
     });
+
     expect(shotStatusText(shot, 22_000)).toBe('Generating · 00:12');
   });
 });
@@ -40,10 +41,12 @@ test('only queued and generating shots count as active', () => {
 test('the generating label keeps counting between polls', async () => {
   vi.useFakeTimers();
   vi.setSystemTime(20_000);
+
   const shot = makeShot({
     status: 'generating',
     takes: [makeTake({ status: 'generating', startedAt: 10_000 })],
   });
+
   render(<ShotStatusText shot={shot} />);
   expect(screen.getByText('Generating · 00:10')).toBeTruthy();
   await vi.advanceTimersByTimeAsync(2000);

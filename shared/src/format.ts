@@ -11,7 +11,9 @@ export function formatAttemptSummary(attempts: Attempt[]): string {
   const tokens = attempts.reduce((sum, attempt) => sum + (attempt.tokens ?? 0), 0);
   const fixed = attempts.slice(0, -1).reduce((sum, attempt) => sum + attempt.errors.length, 0);
   const parts = [`Split on attempt ${last.n} of ${MAX_SPLIT_ATTEMPTS}`];
+
   if (fixed > 0) parts.push(`${fixed} ${fixed === 1 ? 'issue' : 'issues'} fixed`);
   if (attempts.some((attempt) => attempt.tokens !== null)) parts.push(`${tokens} tokens`);
+
   return parts.join(' · ');
 }
