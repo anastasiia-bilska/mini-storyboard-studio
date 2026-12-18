@@ -1,6 +1,7 @@
 import {
   LlmResponseSchema,
   compareDialogue,
+  hasUnparsedCues,
   parseDialogue,
   type DialogueLine,
   MAX_SPLIT_ATTEMPTS,
@@ -57,7 +58,8 @@ export async function splitScene(
 ): Promise<SplitResult> {
   const system = buildSystemPrompt(input.characters);
   const characterIds = input.characters.map((c) => c.id);
-  const dialogue = parseDialogue(input.sceneText);
+  // A speaker line in a format the parser cannot read would count as extra words: skip the check.
+  const dialogue = hasUnparsedCues(input.sceneText) ? [] : parseDialogue(input.sceneText);
   const messages: LlmMessage[] = [{ role: 'user', text: buildScenePrompt(input.sceneText) }];
   const attempts: Attempt[] = [];
 

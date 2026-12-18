@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Alert, Box, Button, Stack, TextField } from '@mui/material';
 import { EXAMPLE_SCENE, type BoardSnapshot } from '@studio/shared';
 import { createScene, resplitScene } from '../../shared/api';
-import { clearDraft, NEW_SCENE_KEY, readSceneDraft, writeSceneDraft } from '../../shared/lib';
+import { clearDraft, readSceneDraft, sceneDraftKey, writeSceneDraft } from '../../shared/lib';
 import { SplitStatus } from './SplitStatus';
 
 type Props = {
@@ -13,11 +13,12 @@ type Props = {
 
 export function SplitScene({ board, onSceneCreated, refresh }: Props) {
   const { scene, llmConfigured } = board;
+  const draftKey = sceneDraftKey(scene?.id);
   const failed = scene?.split.status === 'failed';
   const running = scene?.split.status === 'running';
 
   // null = the user has not typed yet: show the stored text of the current scene.
-  const [typed, setTyped] = useState<string | null>(() => readSceneDraft());
+  const [typed, setTyped] = useState<string | null>(() => readSceneDraft(draftKey));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const text = typed ?? scene?.text ?? '';
@@ -25,8 +26,8 @@ export function SplitScene({ board, onSceneCreated, refresh }: Props) {
   // The draft exists only while the text differs from what the server already has (ADR-004).
   function edit(value: string) {
     setTyped(value);
-    if (value === (scene?.text ?? '')) clearDraft(NEW_SCENE_KEY);
-    else writeSceneDraft(value);
+    if (value === (scene?.text ?? '')) clearDraft(draftKey);
+    else writeSceneDraft(draftKey, value);
   }
 
   async function submit() {
@@ -35,11 +36,11 @@ export function SplitScene({ board, onSceneCreated, refresh }: Props) {
     try {
       if (failed && text === scene.text) {
         await resplitScene(scene.id);
-        clearDraft(NEW_SCENE_KEY);
+        clearDraft(draftKey);
         await refresh();
       } else {
         const { sceneId } = await createScene(text);
-        clearDraft(NEW_SCENE_KEY);
+        clearDraft(draftKey);
         onSceneCreated(sceneId);
       }
     } catch (e) {

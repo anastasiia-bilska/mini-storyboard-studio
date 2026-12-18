@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { EXAMPLE_SCENE, type BoardSnapshot } from '@studio/shared';
 import { ApiError, createScene, resplitScene } from '../../shared/api';
@@ -144,5 +144,25 @@ describe('SplitScene draft (ADR-004)', () => {
     createSceneMock.mockResolvedValueOnce({ sceneId: 'n1' });
     fireEvent.click(button('Split into shots'));
     await vi.waitFor(() => expect(localStorage.getItem('draft:new-scene')).toBeNull());
+  });
+
+  test('the New scene draft does not show under another scene', () => {
+    localStorage.setItem('draft:new-scene', 'INT. KITCHEN');
+    setup(failedBoard());
+    expect(field().value).toBe('EXT. ROOFTOP');
+  });
+
+  test('an edit of a failed scene is kept for that scene only', () => {
+    const first = render(
+      <SplitScene board={failedBoard()} onSceneCreated={vi.fn()} refresh={vi.fn()} />,
+    );
+    fireEvent.change(field(), { target: { value: 'EXT. ROOFTOP, FIXED' } });
+    first.unmount();
+
+    setup(failedBoard());
+    expect(field().value).toBe('EXT. ROOFTOP, FIXED');
+    cleanup();
+    setup(board());
+    expect(field().value).toBe('');
   });
 });

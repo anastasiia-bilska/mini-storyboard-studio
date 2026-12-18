@@ -75,6 +75,19 @@ describe('scenes', () => {
     expect((await board(a)).scene).toBeNull();
   });
 
+  test('captions, headings and transitions with a colon are not unknown speakers', async () => {
+    const a = app();
+    const res = await a.inject({
+      method: 'POST',
+      url: '/api/scenes',
+      payload: {
+        text: 'SUPER: THREE DAYS LATER\n\nINT. ROOFTOP: EVENING\n\nCUT TO:\nINT. KITCHEN',
+      },
+    });
+    expect(res.statusCode).toBe(202);
+    await settled(a);
+  });
+
   test('the assignment scene is split with the dialogue check passed', async () => {
     const a = app();
     await a.inject({ method: 'POST', url: '/api/scenes', payload: { text: EXAMPLE_SCENE } });

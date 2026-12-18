@@ -6,7 +6,7 @@ export {
   readSceneDraft,
   readShotDraft,
   clearDraft,
-  NEW_SCENE_KEY,
+  sceneDraftKey,
   useDraftedShotIds,
   writeSceneDraft,
   writeShotDraft,

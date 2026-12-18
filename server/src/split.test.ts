@@ -120,6 +120,27 @@ describe('splitScene', () => {
       expect(await run(llm, [], SCENE)).toMatchObject({ ok: true, dialogueCheck: 'ok' });
     });
 
+    test('two speakers on consecutive lines are both checked and a faithful answer passes', async () => {
+      const { llm } = fakeLlm([
+        reply([
+          { ...SHOT, line: { speaker: 'claire', text: 'Sit.' } },
+          { ...SHOT, n: 2, characters: ['maya'], line: { speaker: 'maya', text: 'No.' } },
+        ]),
+      ]);
+      expect(await run(llm, [], 'CLAIRE: Sit.\nMAYA: No.')).toMatchObject({
+        ok: true,
+        dialogueCheck: 'ok',
+      });
+    });
+
+    test('a scene with a speaker line the parser cannot read is split without the check', async () => {
+      const { llm } = fakeLlm([reply([{ ...SHOT, line: { speaker: 'claire', text: 'Sit.' } }])]);
+      expect(await run(llm, [], 'CLAIRE: Sit.\n\nMaya: Hi.')).toMatchObject({
+        ok: true,
+        dialogueCheck: 'skipped',
+      });
+    });
+
     test('a shortened line goes back to the model with the first difference, then succeeds', async () => {
       const { llm, calls } = fakeLlm([SHORTENED, VALID]);
       const result = await run(llm, [], SCENE);
