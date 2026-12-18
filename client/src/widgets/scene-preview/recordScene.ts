@@ -5,8 +5,8 @@
 
 export type VideoShot = { n: number; seconds: number; frameUrl: string | null };
 
-const W = 720;
-const H = 1280;
+const WIDTH = 720;
+const HEIGHT = 1280;
 
 const loadImage = (src: string) =>
   new Promise<HTMLImageElement | null>((resolve) => {
@@ -25,7 +25,7 @@ export function videoFormat(): { mime: string; ext: string } | null {
     { mime: 'video/webm', ext: 'webm' },
     { mime: 'video/mp4', ext: 'mp4' },
   ];
-  return options.find((o) => MediaRecorder.isTypeSupported(o.mime)) ?? null;
+  return options.find((option) => MediaRecorder.isTypeSupported(option.mime)) ?? null;
 }
 
 export async function recordScene(
@@ -36,41 +36,43 @@ export async function recordScene(
 ): Promise<Blob> {
   const format = videoFormat();
   if (!format) throw new Error('This browser cannot record video');
-  const images = await Promise.all(shots.map((s) => (s.frameUrl ? loadImage(s.frameUrl) : null)));
+  const images = await Promise.all(
+    shots.map((shot) => (shot.frameUrl ? loadImage(shot.frameUrl) : null)),
+  );
 
   const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = H;
+  canvas.width = WIDTH;
+  canvas.height = HEIGHT;
   const ctx = canvas.getContext('2d')!;
-  const draw = (i: number) => {
+  const draw = (shotIndex: number) => {
     ctx.fillStyle = '#121212';
-    ctx.fillRect(0, 0, W, H);
-    const img = images[i];
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    const img = images[shotIndex];
     if (img) {
       // object-fit: cover
-      const scale = Math.max(W / img.width, H / img.height);
-      const w = img.width * scale;
-      const h = img.height * scale;
-      ctx.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+      const scale = Math.max(WIDTH / img.width, HEIGHT / img.height);
+      const drawWidth = img.width * scale;
+      const drawHeight = img.height * scale;
+      ctx.drawImage(img, (WIDTH - drawWidth) / 2, (HEIGHT - drawHeight) / 2, drawWidth, drawHeight);
     } else {
       ctx.fillStyle = '#9e9e9e';
       ctx.font = '40px Roboto, Arial, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(`Shot ${shots[i].n}`, W / 2, H / 2 - 24);
+      ctx.fillText(`Shot ${shots[shotIndex].n}`, WIDTH / 2, HEIGHT / 2 - 24);
       ctx.font = '28px Roboto, Arial, sans-serif';
-      ctx.fillText('No frame yet', W / 2, H / 2 + 24);
+      ctx.fillText('No frame yet', WIDTH / 2, HEIGHT / 2 + 24);
     }
   };
 
   const recorder = new MediaRecorder(canvas.captureStream(30), { mimeType: format.mime });
   const chunks: Blob[] = [];
-  recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+  recorder.ondataavailable = (event) => event.data.size && chunks.push(event.data);
   const stopped = new Promise<void>((resolve) => (recorder.onstop = () => resolve()));
 
   draw(0);
   recorder.start(1000);
   let elapsed = 0;
-  for (const [i, shot] of shots.entries()) {
+  for (const [index, shot] of shots.entries()) {
     const started = performance.now();
     // Redraw while the shot holds: a canvas that never changes may give the recorder no frames.
     while (performance.now() - started < shot.seconds * 1000) {
@@ -78,9 +80,9 @@ export async function recordScene(
         recorder.stop();
         throw signal.reason;
       }
-      draw(i);
+      draw(index);
       onProgress(elapsed + (performance.now() - started) / 1000);
-      await new Promise((r) => setTimeout(r, 1000 / 30));
+      await new Promise((resolve) => setTimeout(resolve, 1000 / 30));
     }
     elapsed += shot.seconds;
   }

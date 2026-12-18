@@ -20,13 +20,13 @@ type Props = {
 const unknownName = (sceneText: string) =>
   unknownSpeaker(
     sceneText,
-    CHARACTERS.map((c) => c.id),
+    CHARACTERS.map((character) => character.id),
   )?.toUpperCase() ?? 'A speaker';
 
-const issuesOf = (a: Attempt) => (
+const issuesOf = (attempt: Attempt) => (
   <Box component="ul" sx={{ m: 0, pl: 3 }}>
-    {a.errors.map((e, i) => (
-      <li key={i}>{e}</li>
+    {attempt.errors.map((error, index) => (
+      <li key={index}>{error}</li>
     ))}
   </Box>
 );
@@ -34,13 +34,14 @@ const issuesOf = (a: Attempt) => (
 // Earlier attempts stay collapsed: they explain what was corrected, not what is wrong now.
 const earlier = (attempts: Attempt[]) =>
   attempts
-    .filter((a) => a.errors.length > 0)
-    .map((a) => (
-      <Box component="details" key={a.n} sx={{ mt: 1 }}>
+    .filter((attempt) => attempt.errors.length > 0)
+    .map((attempt) => (
+      <Box component="details" key={attempt.n} sx={{ mt: 1 }}>
         <summary>
-          Attempt {a.n} · {a.errors.length} {a.errors.length === 1 ? 'issue' : 'issues'}
+          Attempt {attempt.n} · {attempt.errors.length}{' '}
+          {attempt.errors.length === 1 ? 'issue' : 'issues'}
         </summary>
-        {issuesOf(a)}
+        {issuesOf(attempt)}
       </Box>
     ));
 

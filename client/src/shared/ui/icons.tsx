@@ -1,11 +1,11 @@
 import { SvgIcon, type SvgIconProps } from '@mui/material';
 
 // The few Material icons the board uses, inlined instead of adding @mui/icons-material.
-const icon = (d: string) =>
+const icon = (pathData: string) =>
   function Icon(props: SvgIconProps) {
     return (
       <SvgIcon {...props}>
-        <path d={d} />
+        <path d={pathData} />
       </SvgIcon>
     );
   };

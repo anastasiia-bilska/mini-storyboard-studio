@@ -60,10 +60,15 @@ export function buildApp(deps: {
   });
 
   const parse = <T>(schema: z.ZodType<T>, body: unknown): T | { error: string } => {
-    const r = schema.safeParse(body);
-    return r.success ? r.data : { error: r.error.issues.map((i) => i.message).join('; ') };
+    const result = schema.safeParse(body);
+    return result.success
+      ? result.data
+      : { error: result.error.issues.map((issue) => issue.message).join('; ') };
   };
-  const reply = (res: { code(c: number): { send(b: unknown): unknown } }, result: Result) =>
+  const reply = (
+    res: { code(status: number): { send(body: unknown): unknown } },
+    result: Result,
+  ) =>
     result.ok
       ? res.code(200).send({ ok: true })
       : res.code(result.code).send({ message: result.message });
@@ -151,7 +156,7 @@ export function buildApp(deps: {
         // An approved shot is finished, even when its approved take is from before an edit (ADR-031).
         if (
           body.mode === 'all' &&
-          (shot.approvedTakeId !== null || takes.some((t) => t.shotVersion === shot.version))
+          (shot.approvedTakeId !== null || takes.some((take) => take.shotVersion === shot.version))
         )
           return [];
         // "Retry failed" takes only shots whose current take failed; an edited shot needs "Generate all".

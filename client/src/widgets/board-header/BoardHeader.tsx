@@ -11,9 +11,9 @@ export function BoardHeader({ board, refresh }: Props) {
   const { progress, counts } = board;
   // Bulk actions never touch a shot Anya has started editing (ADR-004).
   const drafted = useDraftedShotIds();
-  const shots = board.shots.filter((s) => !drafted.has(s.id));
+  const shots = board.shots.filter((shot) => !drafted.has(shot.id));
   const skipped = board.shots.filter(
-    (s) => drafted.has(s.id) && (s.status === 'not_started' || s.status === 'error'),
+    (shot) => drafted.has(shot.id) && (shot.status === 'not_started' || shot.status === 'error'),
   ).length;
   const percent = progress.total > 0 ? (progress.approved / progress.total) * 100 : 0;
   return (

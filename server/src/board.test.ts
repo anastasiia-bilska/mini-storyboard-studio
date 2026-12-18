@@ -134,7 +134,7 @@ describe('approve', () => {
     const before = db.getShot(shotId)!.action;
     editShot(db, shotId, edit({ action: 'Claire stands' }));
     expect(approve(db, shotId, old.id)).toEqual({ ok: true });
-    const kept = db.listTakes(shotId).find((t) => t.id === old.id)!;
+    const kept = db.listTakes(shotId).find((take) => take.id === old.id)!;
     expect(kept.shotText?.action).toBe(before);
     expect(db.getShot(shotId)!.approvedTakeId).toBe(old.id);
   });
@@ -187,7 +187,7 @@ describe('getSnapshot', () => {
       { ...SHOT, n: 3 },
       { ...SHOT, n: 7 },
     ]);
-    expect(db.listShots(other).map((s) => s.n)).toEqual([1, 2, 3]);
+    expect(db.listShots(other).map((shot) => shot.n)).toEqual([1, 2, 3]);
   });
 
   test('after an edit the status counts only takes of the current version', () => {
@@ -208,7 +208,8 @@ describe('getSnapshot', () => {
 });
 
 describe('scene list (ADR-010)', () => {
-  const titles = (db0: Db) => getSnapshot(db0, null, true).scenes.map((s) => s.title);
+  const titles = (database: Db) =>
+    getSnapshot(database, null, true).scenes.map((scene) => scene.title);
   const DAY = Date.UTC(2026, 11, 18);
 
   test('a scene heading becomes a short title; the time of day is dropped', () => {

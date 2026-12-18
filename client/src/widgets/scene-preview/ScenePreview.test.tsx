@@ -46,10 +46,10 @@ test('Preview from here starts at that shot; the sequence seeks; Open shot hands
 });
 
 test('closing the preview while the video is recording stops it and downloads nothing', async () => {
-  let finish!: (b: Blob) => void;
+  let finish!: (blob: Blob) => void;
   let signal: AbortSignal | undefined;
-  vi.mocked(recordScene).mockImplementation((_shots, _progress, s) => {
-    signal = s;
+  vi.mocked(recordScene).mockImplementation((_shots, _progress, abortSignal) => {
+    signal = abortSignal;
     return new Promise((resolve) => (finish = resolve));
   });
   const createUrl = vi.fn(() => 'blob:x');

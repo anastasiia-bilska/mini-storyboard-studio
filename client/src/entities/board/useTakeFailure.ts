@@ -29,11 +29,11 @@ export function useTakeFailure(board: BoardSnapshot | null) {
     const now = new Map<string, string>();
     const fresh: TakeFailure[] = [];
     for (const shot of board.shots) {
-      for (const [i, take] of shot.takes.entries()) {
+      for (const [index, take] of shot.takes.entries()) {
         now.set(take.id, take.status);
         const was = before?.get(take.id);
         if (take.status !== 'error' || (was !== 'queued' && was !== 'generating')) continue;
-        const ok = shot.takes.findIndex((t) => t.status === 'done');
+        const doneIndex = shot.takes.findIndex((candidate) => candidate.status === 'done');
         fresh.push({
           id: take.id,
           shotId: shot.id,
@@ -41,8 +41,8 @@ export function useTakeFailure(board: BoardSnapshot | null) {
           n: shot.n,
           at: Date.now(),
           text:
-            `Shot ${shot.n} · Take ${i + 1} failed.` +
-            (ok >= 0 ? ` Take ${ok + 1} is still available.` : ''),
+            `Shot ${shot.n} · Take ${index + 1} failed.` +
+            (doneIndex >= 0 ? ` Take ${doneIndex + 1} is still available.` : ''),
         });
       }
     }
@@ -56,6 +56,6 @@ export function useTakeFailure(board: BoardSnapshot | null) {
   return {
     failures,
     history,
-    dismiss: (id: string) => setFailures((list) => list.filter((f) => f.id !== id)),
+    dismiss: (id: string) => setFailures((list) => list.filter((failure) => failure.id !== id)),
   };
 }

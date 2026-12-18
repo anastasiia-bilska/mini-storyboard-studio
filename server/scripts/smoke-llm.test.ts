@@ -22,8 +22,8 @@ describe('runSmoke', () => {
   test('runs the scene N times in a row and records attempts, tokens and time', async () => {
     const rows = await runSmoke(testModeLlm, 5, now);
     expect(rows).toHaveLength(5);
-    expect(rows.every((r) => r.ok && r.attempt === 1 && r.rules.length === 0)).toBe(true);
-    expect(rows.map((r) => r.run)).toEqual([1, 2, 3, 4, 5]);
+    expect(rows.every((row) => row.ok && row.attempt === 1 && row.rules.length === 0)).toBe(true);
+    expect(rows.map((row) => row.run)).toEqual([1, 2, 3, 4, 5]);
   });
 
   test('counts the issues of corrected attempts by rule and reports the successful attempt', async () => {

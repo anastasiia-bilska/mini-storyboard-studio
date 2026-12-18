@@ -3,7 +3,7 @@ import { countWords, maxWords, validateShotEdit, validateShots } from './rules';
 import type { LlmShot } from './schema';
 
 const IDS = ['maya', 'claire'];
-const words = (n: number) => Array.from({ length: n }, () => 'word').join(' ');
+const words = (count: number) => Array.from({ length: count }, () => 'word').join(' ');
 const shot = (over: Partial<LlmShot> = {}): LlmShot => ({
   n: 1,
   duration: 4,
@@ -44,7 +44,7 @@ describe('validateShots', () => {
   });
 
   test('line fits the word budget: 15 words in 6 s is ok, 16 is not', () => {
-    const line = (n: number) => ({ speaker: 'claire', text: words(n) });
+    const line = (wordCount: number) => ({ speaker: 'claire', text: words(wordCount) });
     expect(validateShots([shot({ duration: 6, line: line(15) })], IDS)).toEqual([]);
     expect(validateShots([shot({ duration: 6, line: line(16) })], IDS)).toEqual([
       { shot: 1, field: 'line.text', message: '16 words; maximum 15' },

@@ -12,16 +12,16 @@ export type Result = { ok: true } | { ok: false; code: 409 | 404 | 400; message:
 
 /** A queued or generating take: the shot is busy (no edits, no second take). */
 export const hasActiveTake = (takes: Take[]): boolean =>
-  takes.some((t) => t.status === 'queued' || t.status === 'generating');
+  takes.some((take) => take.status === 'queued' || take.status === 'generating');
 
 /** Status of the latest take of the current version, or not_started (ADR-016, ADR-027). */
 export const shotStatus = (takes: Take[], version: number): ShotStatus =>
-  takes.filter((t) => t.shotVersion === version).at(-1)?.status ?? 'not_started';
+  takes.filter((take) => take.shotVersion === version).at(-1)?.status ?? 'not_started';
 
 /** "INT. ROOFTOP RESTAURANT — EVENING" → "Rooftop restaurant"; nothing usable → "Untitled scene · date" (ADR-010). */
 export function sceneTitle(text: string, createdAt: number): string {
   // A line ending in a colon is a transition (`FADE IN:`), never the heading.
-  const first = text.split('\n').find((l) => l.trim() && !l.trim().endsWith(':')) ?? '';
+  const first = text.split('\n').find((line) => line.trim() && !line.trim().endsWith(':')) ?? '';
   const heading = first
     .replace(/^\s*(INT\.?\/EXT|INT|EXT|I\/E)\b\.?/, '')
     .split(/\s+[—–-]\s+/)[0]
@@ -32,11 +32,11 @@ export function sceneTitle(text: string, createdAt: number): string {
 }
 
 export function getSnapshot(db: Db, sceneId: string | null, llmConfigured: boolean): BoardSnapshot {
-  const scenes = db.listScenes().map((s) => ({
-    id: s.id,
-    title: s.title ?? sceneTitle(s.text, s.createdAt),
-    shots: s.shots,
-    approved: s.approved,
+  const scenes = db.listScenes().map((scene) => ({
+    id: scene.id,
+    title: scene.title ?? sceneTitle(scene.text, scene.createdAt),
+    shots: scene.shots,
+    approved: scene.approved,
   }));
   // An unknown id (a stale ?scene= link) falls back to the latest scene.
   const scene = db.getScene(sceneId ?? '') ?? db.getScene(scenes[0]?.id ?? '');
@@ -46,17 +46,17 @@ export function getSnapshot(db: Db, sceneId: string | null, llmConfigured: boole
         return {
           ...shot,
           status: shotStatus(takes, shot.version),
-          takes: takes.map((t) => ({ ...t, beforeEdit: t.shotVersion !== shot.version })),
+          takes: takes.map((take) => ({ ...take, beforeEdit: take.shotVersion !== shot.version })),
         };
       })
     : [];
-  const count = (status: ShotStatus) => shots.filter((s) => s.status === status).length;
+  const count = (status: ShotStatus) => shots.filter((shot) => shot.status === status).length;
   return {
     llmConfigured,
     scenes,
     scene,
     shots,
-    progress: { approved: shots.filter((s) => s.approvedTakeId).length, total: shots.length },
+    progress: { approved: shots.filter((shot) => shot.approvedTakeId).length, total: shots.length },
     counts: { queued: count('queued'), generating: count('generating'), failed: count('error') },
   };
 }
@@ -83,7 +83,7 @@ export function editShot(
     if (!input.action) return { ok: false, code: 400, message: 'Action is required' };
     const issues = validateShotEdit(input, shot);
     if (issues.length)
-      return { ok: false, code: 400, message: issues.map((i) => i.message).join('; ') };
+      return { ok: false, code: 400, message: issues.map((issue) => issue.message).join('; ') };
 
     const unchanged =
       input.action === shot.action && JSON.stringify(input.line) === JSON.stringify(shot.line);
@@ -96,7 +96,7 @@ export function editShot(
 export function approve(db: Db, shotId: string, takeId: string): Result {
   return db.tx(() => {
     const shot = db.getShot(shotId);
-    const take = db.listTakes(shotId).find((t) => t.id === takeId);
+    const take = db.listTakes(shotId).find((take) => take.id === takeId);
     if (!shot || !take) return { ok: false, code: 404, message: 'Take not found' };
     if (take.status !== 'done')
       return { ok: false, code: 400, message: 'Only finished takes can be approved' };
@@ -115,7 +115,7 @@ export function removeApproval(db: Db, shotId: string): Result {
 /** New shot order for a scene: renumbers n, keeps ids, takes and approvals (design 16-reorder). */
 export function reorderShots(db: Db, sceneId: string, shotIds: string[]): Result {
   if (!db.getScene(sceneId)) return { ok: false, code: 404, message: 'Scene not found' };
-  const current = db.listShots(sceneId).map((s) => s.id);
+  const current = db.listShots(sceneId).map((shot) => shot.id);
   const same =
     shotIds.length === current.length &&
     new Set(shotIds).size === shotIds.length &&
@@ -126,7 +126,7 @@ export function reorderShots(db: Db, sceneId: string, shotIds: string[]): Result
       code: 400,
       message: 'The new order must list every shot of the scene once',
     };
-  db.tx(() => shotIds.forEach((id, i) => db.setShotNumber(id, i + 1)));
+  db.tx(() => shotIds.forEach((id, issue) => db.setShotNumber(id, issue + 1)));
   return { ok: true };
 }
 

@@ -28,7 +28,7 @@ const llm = e2e
 
 const generation = startGeneration(db, {
   decide: e2e ? testModeDecide(db, Math.random) : defaultDecide(Math.random),
-  sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+  sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 });
 recover(db, generation);
 

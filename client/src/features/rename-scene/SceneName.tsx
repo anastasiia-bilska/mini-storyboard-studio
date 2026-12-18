@@ -34,14 +34,15 @@ export function SceneName({ sceneId, title, refresh }: Props) {
       <InputBase
         autoFocus
         // The whole name is selected, so typing replaces it.
-        onFocus={(e) => e.target.select()}
+        onFocus={(event) => event.target.select()}
         value={draft}
-        onChange={(e) => setDraft(e.target.value)}
+        onChange={(event) => setDraft(event.target.value)}
         onBlur={save}
-        onKeyDown={(e) => {
+        onKeyDown={(event) => {
           // Both end in a blur, and only the blur saves: one save per edit.
-          if (e.key === 'Escape') cancelled.current = true;
-          if (e.key === 'Enter' || e.key === 'Escape') (e.target as HTMLInputElement).blur();
+          if (event.key === 'Escape') cancelled.current = true;
+          if (event.key === 'Enter' || event.key === 'Escape')
+            (event.target as HTMLInputElement).blur();
         }}
         inputProps={{ 'aria-label': 'Scene name', maxLength: 80 }}
         sx={{ borderBottom: 1, borderColor: 'primary.main', minWidth: 240 }}

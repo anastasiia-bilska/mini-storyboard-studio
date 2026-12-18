@@ -36,10 +36,10 @@ const failedBoard = (): BoardSnapshot =>
     },
   });
 
-const setup = (b: BoardSnapshot) => {
+const setup = (board: BoardSnapshot) => {
   const onSceneCreated = vi.fn();
   const refresh = vi.fn().mockResolvedValue(undefined);
-  render(<SplitScene board={b} onSceneCreated={onSceneCreated} refresh={refresh} />);
+  render(<SplitScene board={board} onSceneCreated={onSceneCreated} refresh={refresh} />);
   return { onSceneCreated, refresh };
 };
 const field = () => screen.getByLabelText('Scene text') as HTMLTextAreaElement;

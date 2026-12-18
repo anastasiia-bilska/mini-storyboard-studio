@@ -53,7 +53,9 @@ describe('splitScene', () => {
     expect(result.attempts).toHaveLength(2);
     expect(currents).toEqual([1, 2]);
     const second = calls[1];
-    expect(second.some((m) => m.role === 'model' && m.text === TOO_LONG.text)).toBe(true);
+    expect(
+      second.some((message) => message.role === 'model' && message.text === TOO_LONG.text),
+    ).toBe(true);
     expect(second.at(-1)?.text).toContain('Duration 7 s; allowed 2–6');
   });
 

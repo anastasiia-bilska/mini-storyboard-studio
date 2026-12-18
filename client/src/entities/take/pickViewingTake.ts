@@ -6,8 +6,8 @@ export type TakeView = ShotView['takes'][number];
 export function pickViewingTake(shot: ShotView): TakeView | null {
   const { takes } = shot;
   return (
-    takes.find((t) => t.id === shot.approvedTakeId) ??
-    [...takes].reverse().find((t) => t.status === 'done') ??
+    takes.find((take) => take.id === shot.approvedTakeId) ??
+    [...takes].reverse().find((take) => take.status === 'done') ??
     takes[takes.length - 1] ??
     null
   );

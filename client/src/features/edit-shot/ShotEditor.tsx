@@ -35,22 +35,23 @@ export function ShotEditor({ shot, locked, refresh, onClose }: Props) {
   const line = speakerId ? { speaker: speakerId, text: lineText } : null;
   const actionError = action.trim() === '' ? 'Action is required' : null;
   const lineIssues = validateShotEdit({ action, line }, shot);
-  const lineError = lineIssues.length > 0 ? lineIssues.map((i) => i.message).join('; ') : null;
-  const same = (a: string, l: typeof line) =>
-    a === shot.action && JSON.stringify(l) === JSON.stringify(shot.line);
+  const lineError =
+    lineIssues.length > 0 ? lineIssues.map((issue) => issue.message).join('; ') : null;
+  const same = (actionText: string, dialogueLine: typeof line) =>
+    actionText === shot.action && JSON.stringify(dialogueLine) === JSON.stringify(shot.line);
   const dirty = !same(action, line);
   const baseVersion = () => readShotDraft(shot.id)?.baseVersion ?? shot.version;
 
   function change(next: { action?: string; speakerId?: string | null; lineText?: string }) {
-    const a = next.action ?? action;
-    const sp = next.speakerId === undefined ? speakerId : next.speakerId;
-    const t = next.lineText ?? lineText;
-    setAction(a);
-    setSpeakerId(sp);
-    setLineText(t);
-    const nextLine = sp ? { speaker: sp, text: t } : null;
-    if (same(a, nextLine)) return clearShotDraft(shot.id);
-    writeShotDraft(shot.id, { baseVersion: baseVersion(), action: a, line: nextLine });
+    const nextAction = next.action ?? action;
+    const nextSpeaker = next.speakerId === undefined ? speakerId : next.speakerId;
+    const nextText = next.lineText ?? lineText;
+    setAction(nextAction);
+    setSpeakerId(nextSpeaker);
+    setLineText(nextText);
+    const nextLine = nextSpeaker ? { speaker: nextSpeaker, text: nextText } : null;
+    if (same(nextAction, nextLine)) return clearShotDraft(shot.id);
+    writeShotDraft(shot.id, { baseVersion: baseVersion(), action: nextAction, line: nextLine });
   }
   function reset() {
     clearShotDraft(shot.id);
@@ -59,7 +60,7 @@ export function ShotEditor({ shot, locked, refresh, onClose }: Props) {
     setLineText(shot.line?.text ?? '');
     setStale(false);
   }
-  const nameOf = (id: string) => CHARACTERS.find((c) => c.id === id)?.name ?? id;
+  const nameOf = (id: string) => CHARACTERS.find((character) => character.id === id)?.name ?? id;
 
   return (
     <Stack spacing={2}>
@@ -69,7 +70,7 @@ export function ShotEditor({ shot, locked, refresh, onClose }: Props) {
         multiline
         minRows={2}
         value={action}
-        onChange={(e) => change({ action: e.target.value })}
+        onChange={(event) => change({ action: event.target.value })}
         error={actionError !== null}
         helperText={actionError}
         slotProps={{ htmlInput: { readOnly: locked } }}
@@ -82,7 +83,7 @@ export function ShotEditor({ shot, locked, refresh, onClose }: Props) {
             id={`speaker-${shot.id}`}
             label="Speaker"
             value={line.speaker}
-            onChange={(e) => change({ speakerId: e.target.value })}
+            onChange={(event) => change({ speakerId: event.target.value })}
             disabled={locked}
           >
             {shot.characters.map((id) => (
@@ -97,7 +98,7 @@ export function ShotEditor({ shot, locked, refresh, onClose }: Props) {
             multiline
             minRows={2}
             value={lineText}
-            onChange={(e) => change({ lineText: e.target.value })}
+            onChange={(event) => change({ lineText: event.target.value })}
             error={lineError !== null}
             helperText={
               lineError ??
@@ -172,15 +173,15 @@ export function ShotEditor({ shot, locked, refresh, onClose }: Props) {
               run(async () => {
                 try {
                   await patchShot(shot.id, { baseVersion: baseVersion(), action, line });
-                } catch (e) {
+                } catch (error) {
                   // The draft stays; Anya decides whether to discard it.
                   if (
-                    e instanceof ApiError &&
-                    e.status === 409 &&
-                    e.message === STALE_DRAFT_MESSAGE
+                    error instanceof ApiError &&
+                    error.status === 409 &&
+                    error.message === STALE_DRAFT_MESSAGE
                   )
                     return setStale(true);
-                  throw e;
+                  throw error;
                 }
                 clearShotDraft(shot.id);
                 await refresh();

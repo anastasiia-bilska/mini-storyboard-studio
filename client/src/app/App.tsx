@@ -45,13 +45,13 @@ export function App() {
 
   const splitDone = !composing && board?.scene?.split.status === 'done';
   // Selection is kept by id, so background polls never move it; the first shot is the default.
-  const selected = board?.shots.find((s) => s.id === selectedId) ?? board?.shots[0];
+  const selected = board?.shots.find((shot) => shot.id === selectedId) ?? board?.shots[0];
   // Prev / next wrap around: from the last shot, next goes to the first.
   const neighbour = (step: number) => {
     const shots = board?.shots ?? [];
     if (shots.length < 2) return undefined;
-    const i = shots.findIndex((s) => s.id === selected?.id);
-    const next = shots[(i + step + shots.length) % shots.length];
+    const currentIndex = shots.findIndex((shot) => shot.id === selected?.id);
+    const next = shots[(currentIndex + step + shots.length) % shots.length];
     return () => setSelectedId(next.id);
   };
 
@@ -76,8 +76,8 @@ export function App() {
           )}
         </Toast>
       )}
-      {failures.map((f) => (
-        <Toast key={f.id} autoHide={10000} onClose={() => dismiss(f.id)}>
+      {failures.map((failure) => (
+        <Toast key={failure.id} autoHide={10000} onClose={() => dismiss(failure.id)}>
           {(close) => (
             <Alert
               severity="error"
@@ -88,7 +88,7 @@ export function App() {
                     color="inherit"
                     size="small"
                     onClick={() => {
-                      setSelectedId(f.shotId);
+                      setSelectedId(failure.shotId);
                       close();
                     }}
                   >
@@ -100,7 +100,7 @@ export function App() {
                 </>
               }
             >
-              {f.text}
+              {failure.text}
             </Alert>
           )}
         </Toast>
@@ -149,7 +149,7 @@ export function App() {
               <SceneName
                 key={board.scene.id}
                 sceneId={board.scene.id}
-                title={board.scenes.find((s) => s.id === board.scene?.id)?.title ?? ''}
+                title={board.scenes.find((scene) => scene.id === board.scene?.id)?.title ?? ''}
                 refresh={refresh}
               />
             )}
@@ -173,13 +173,13 @@ export function App() {
                 items={[
                   // Only the open scene's news: its shots are the ones Open shot can show.
                   ...history
-                    .filter((f) => f.sceneId === board.scene?.id)
-                    .map((f) => ({
-                      id: f.id,
+                    .filter((failure) => failure.sceneId === board.scene?.id)
+                    .map((failure) => ({
+                      id: failure.id,
                       severity: 'error' as const,
-                      text: f.text,
-                      at: f.at,
-                      shot: { id: f.shotId, n: f.n },
+                      text: failure.text,
+                      at: failure.at,
+                      shot: { id: failure.shotId, n: failure.n },
                     })),
                   ...(splitDone && board.scene?.split.attempts.length
                     ? [
@@ -253,7 +253,7 @@ export function App() {
         {board && preview !== null && (
           <ScenePreview
             shots={board.shots}
-            sceneTitle={board.scenes.find((s) => s.id === board.scene?.id)?.title}
+            sceneTitle={board.scenes.find((scene) => scene.id === board.scene?.id)?.title}
             startShotId={preview || null}
             onOpenShot={(id) => {
               setSelectedId(id);

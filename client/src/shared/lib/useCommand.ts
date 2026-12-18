@@ -9,8 +9,8 @@ export function useCommand() {
     setError(null);
     try {
       await command();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Request failed');
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Request failed');
     } finally {
       setBusy(false);
     }

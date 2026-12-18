@@ -20,8 +20,8 @@ type Props = {
   onNew: () => void;
 };
 
-const progress = (s: Props['scenes'][number]) =>
-  `${s.shots} ${s.shots === 1 ? 'shot' : 'shots'} · ${s.approved} approved`;
+const progress = (scene: Props['scenes'][number]) =>
+  `${scene.shots} ${scene.shots === 1 ? 'shot' : 'shots'} · ${scene.approved} approved`;
 
 // Minimal catalogue (ADR-010): no search, paging, rename or delete.
 export function SceneSwitcher({ scenes, currentId, onOpen, onNew }: Props) {

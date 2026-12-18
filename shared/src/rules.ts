@@ -4,7 +4,7 @@ export type Issue = { shot: number | null; field: string; message: string };
 
 // Split on spaces (weren't, well-known = one word); a token with no letter or digit (—, ...) is not a word.
 export const countWords = (text: string): number =>
-  text.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+  text.split(/\s+/).filter((token) => /[\p{L}\p{N}]/u.test(token)).length;
 
 export const maxWords = (duration: number): number => Math.floor(duration * 2.5);
 
@@ -33,21 +33,21 @@ function lineIssues(
 
 // Shots are numbered by position: the model's `n` can repeat or skip (the store renumbers too).
 export function validateShots(shots: LlmShot[], characterIds: string[]): Issue[] {
-  return shots.flatMap((s, i) => {
-    const shot = i + 1;
+  return shots.flatMap((llmShot, index) => {
+    const shot = index + 1;
     const issues: Issue[] = [];
-    if (s.duration < 2 || s.duration > 6) {
+    if (llmShot.duration < 2 || llmShot.duration > 6) {
       issues.push({
         shot,
         field: 'duration',
-        message: `Duration ${s.duration} s; allowed 2–6`,
+        message: `Duration ${llmShot.duration} s; allowed 2–6`,
       });
     }
-    for (const id of s.characters) {
+    for (const id of llmShot.characters) {
       if (!characterIds.includes(id))
         issues.push({ shot, field: 'characters', message: `Unknown character "${id}"` });
     }
-    return [...issues, ...lineIssues(s.line, s.duration, s.characters, shot)];
+    return [...issues, ...lineIssues(llmShot.line, llmShot.duration, llmShot.characters, shot)];
   });
 }
 

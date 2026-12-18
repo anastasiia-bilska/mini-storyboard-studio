@@ -18,21 +18,21 @@ export function TakeStrip({ takes, selectedId, approvedId, onSelect, pending }: 
   // Which ends of the row have takes out of sight: an arrow shows at that end.
   const [hidden, setHidden] = useState({ left: false, right: false });
   const measure = () => {
-    const el = row.current;
-    if (!el) return;
+    const element = row.current;
+    if (!element) return;
     setHidden({
-      left: el.scrollLeft > 0,
-      right: el.scrollLeft + el.clientWidth < el.scrollWidth - 1,
+      left: element.scrollLeft > 0,
+      right: element.scrollLeft + element.clientWidth < element.scrollWidth - 1,
     });
   };
   useEffect(() => {
-    const el = row.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
+    const element = row.current;
+    if (!element || typeof ResizeObserver === 'undefined') return;
     // Fires once on observe too, so the arrows are right from the start.
-    const ro = new ResizeObserver(() => measure());
-    ro.observe(el);
-    for (const child of el.children) ro.observe(child);
-    return () => ro.disconnect();
+    const observer = new ResizeObserver(() => measure());
+    observer.observe(element);
+    for (const child of element.children) observer.observe(child);
+    return () => observer.disconnect();
   }, [takes.length, pending]);
   // The take on screen is always in sight in the row.
   useEffect(() => {
@@ -67,45 +67,47 @@ export function TakeStrip({ takes, selectedId, approvedId, onSelect, pending }: 
           '&::-webkit-scrollbar': { display: 'none' },
         }}
       >
-        {takes.map((t, i) => (
+        {takes.map((take, index) => (
           <Hint
-            key={t.id}
+            key={take.id}
             title={
-              t.status === 'error'
-                ? `Failed: ${t.error ?? 'no reason given'}`
-                : t.beforeEdit
-                  ? `Made for v${t.shotVersion}, before the last edit`
-                  : t.status === 'queued'
+              take.status === 'error'
+                ? `Failed: ${take.error ?? 'no reason given'}`
+                : take.beforeEdit
+                  ? `Made for v${take.shotVersion}, before the last edit`
+                  : take.status === 'queued'
                     ? 'Waiting in the queue'
-                    : t.status === 'generating'
+                    : take.status === 'generating'
                       ? 'Generating the frame'
-                      : t.id === approvedId
-                        ? `Take ${i + 1} is approved`
-                        : `Show take ${i + 1}`
+                      : take.id === approvedId
+                        ? `Take ${index + 1} is approved`
+                        : `Show take ${index + 1}`
             }
           >
             <Button
-              aria-label={`Take ${i + 1}${t.id === approvedId ? ' · approved' : ''}${t.beforeEdit ? ' · before edit' : ''}`}
+              aria-label={`Take ${index + 1}${take.id === approvedId ? ' · approved' : ''}${take.beforeEdit ? ' · before edit' : ''}`}
               // Before an edit: dashed and dimmed, the tooltip says why.
               sx={{
                 minWidth: 36,
                 px: 1,
-                ...(t.beforeEdit && { borderStyle: 'dashed', opacity: 0.6 }),
+                ...(take.beforeEdit && { borderStyle: 'dashed', opacity: 0.6 }),
               }}
               startIcon={
-                t.status === 'queued' || t.status === 'generating' ? (
+                take.status === 'queued' || take.status === 'generating' ? (
                   <CircularProgress size={12} color="inherit" />
-                ) : t.id === approvedId ? (
+                ) : take.id === approvedId ? (
                   <CheckIcon />
                 ) : undefined
               }
               size="small"
-              variant={t.id === selectedId ? 'contained' : 'outlined'}
-              color={t.status === 'error' ? 'error' : t.id === approvedId ? 'success' : 'primary'}
-              aria-pressed={t.id === selectedId}
-              onClick={() => onSelect(t.id)}
+              variant={take.id === selectedId ? 'contained' : 'outlined'}
+              color={
+                take.status === 'error' ? 'error' : take.id === approvedId ? 'success' : 'primary'
+              }
+              aria-pressed={take.id === selectedId}
+              onClick={() => onSelect(take.id)}
             >
-              {i + 1}
+              {index + 1}
             </Button>
           </Hint>
         ))}

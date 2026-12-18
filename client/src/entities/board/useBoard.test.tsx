@@ -78,8 +78,8 @@ describe('useBoard', () => {
   });
 
   test('a slow older response does not overwrite a newer one', async () => {
-    let resolveSlow!: (b: BoardSnapshot) => void;
-    getBoardMock.mockReturnValueOnce(new Promise((r) => (resolveSlow = r)));
+    let resolveSlow!: (snapshot: BoardSnapshot) => void;
+    getBoardMock.mockReturnValueOnce(new Promise((resolve) => (resolveSlow = resolve)));
     const { result } = renderHook(() => useBoard(null));
 
     getBoardMock.mockResolvedValue(snapshot(5));

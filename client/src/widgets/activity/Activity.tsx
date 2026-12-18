@@ -27,8 +27,8 @@ type Props = { items: ActivityItem[]; onOpenShot: (shotId: string) => void };
 // A red dot marks news that came after the panel was last opened.
 export function Activity({ items, onOpenShot }: Props) {
   const [open, setOpen] = useState(false);
-  const [seen, setSeen] = useState(() => new Set(items.map((i) => i.id)));
-  const unread = items.some((i) => !seen.has(i.id));
+  const [seen, setSeen] = useState(() => new Set(items.map((item) => item.id)));
+  const unread = items.some((item) => !seen.has(item.id));
 
   return (
     <>
@@ -37,7 +37,7 @@ export function Activity({ items, onOpenShot }: Props) {
           aria-label="Open activity"
           onClick={() => {
             setOpen(true);
-            setSeen(new Set(items.map((i) => i.id)));
+            setSeen(new Set(items.map((item) => item.id)));
           }}
         >
           <Badge variant="dot" color="error" invisible={!unread}>

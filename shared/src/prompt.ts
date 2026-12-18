@@ -4,8 +4,8 @@ import type { Shot } from './types';
 /** Image prompt of the shot's current version: type, setting, action, who is in frame (ADR-006). */
 export function buildImagePrompt(shot: Shot, characters: Character[]): string {
   const cast = shot.characters.flatMap((id) => {
-    const c = characters.find((x) => x.id === id);
-    return c ? [`${c.name}: ${c.look}, wearing ${c.outfit}`] : [];
+    const character = characters.find((candidate) => candidate.id === id);
+    return character ? [`${character.name}: ${character.look}, wearing ${character.outfit}`] : [];
   });
   return [
     shot.shotType && `Shot type: ${shot.shotType.replace('_', ' ')}.`,

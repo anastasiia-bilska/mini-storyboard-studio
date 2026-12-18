@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { EXAMPLE_SCENE } from '../shared/src/fixtures';
 
-const shotRow = (page: Page, n: number) =>
-  page.getByRole('listitem').filter({ hasText: new RegExp(`\\bShot ${n}\\b`) });
+const shotRow = (page: Page, shotNumber: number) =>
+  page.getByRole('listitem').filter({ hasText: new RegExp(`\\bShot ${shotNumber}\\b`) });
 
 test('Anya goes from scene to all shots approved', async ({ page }) => {
   await page.goto('/');
@@ -14,17 +14,17 @@ test('Anya goes from scene to all shots approved', async ({ page }) => {
   // Test mode fails the first take of shots 2 and 5.
   await expect(page.getByText('Failed', { exact: true })).toHaveCount(2, { timeout: 15_000 });
 
-  for (const n of [2, 5]) {
-    await shotRow(page, n).click();
+  for (const shotNumber of [2, 5]) {
+    await shotRow(page, shotNumber).click();
     await page.getByRole('button', { name: 'Generate new take' }).click();
-    await expect(shotRow(page, n).getByText('Done', { exact: true })).toBeVisible({
+    await expect(shotRow(page, shotNumber).getByText('Done', { exact: true })).toBeVisible({
       timeout: 15_000,
     });
   }
 
-  for (let n = 1; n <= 9; n++) {
-    await shotRow(page, n).click();
-    await expect(shotRow(page, n).getByText('Done', { exact: true })).toBeVisible({
+  for (let shotNumber = 1; shotNumber <= 9; shotNumber++) {
+    await shotRow(page, shotNumber).click();
+    await expect(shotRow(page, shotNumber).getByText('Done', { exact: true })).toBeVisible({
       timeout: 15_000,
     });
     await page.getByRole('button', { name: 'Approve' }).click();
