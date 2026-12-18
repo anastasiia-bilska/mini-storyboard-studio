@@ -5,8 +5,12 @@ import { SplitStatus } from './SplitStatus';
 
 type Scene = NonNullable<BoardSnapshot['scene']>;
 
-const attempt = (n: number, errors: string[], tokens: number | null = 100): Attempt => ({
-  n,
+const attempt = (
+  attemptNumber: number,
+  errors: string[],
+  tokens: number | null = 100,
+): Attempt => ({
+  n: attemptNumber,
   errors,
   tokens,
   ms: 10,
@@ -16,8 +20,8 @@ const scene = (split: Partial<Scene['split']>): Scene => ({
   text: 'EXT. ROOFTOP',
   split: { status: 'running', attempts: [], failure: null, currentAttempt: 1, ...split },
 });
-const show = (s: Scene | null, llmConfigured = true) =>
-  render(<SplitStatus scene={s} llmConfigured={llmConfigured} />);
+const show = (scene: Scene | null, llmConfigured = true) =>
+  render(<SplitStatus scene={scene} llmConfigured={llmConfigured} />);
 
 describe('SplitStatus', () => {
   test('renders nothing for an empty board with a key', () => {

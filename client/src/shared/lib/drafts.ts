@@ -12,7 +12,7 @@ const SHOT_PREFIX = 'draft:shot:';
 export type ShotDraft = { baseVersion: number; action: string; line: LlmShot['line'] };
 
 const listeners = new Set<() => void>();
-const emit = () => listeners.forEach((l) => l());
+const emit = () => listeners.forEach((listener) => listener());
 function subscribe(onChange: () => void) {
   listeners.add(onChange);
   window.addEventListener('storage', onChange); // other tabs
@@ -57,11 +57,13 @@ export function readShotDraft(shotId: string): ShotDraft | null {
   const raw = read(SHOT_PREFIX + shotId);
   if (raw === null) return null;
   try {
-    const d = JSON.parse(raw);
-    const line = d?.line;
+    const parsed = JSON.parse(raw);
+    const line = parsed?.line;
     const lineOk =
       line === null || (typeof line?.speaker === 'string' && typeof line.text === 'string');
-    return Number.isInteger(d?.baseVersion) && typeof d.action === 'string' && lineOk ? d : null;
+    return Number.isInteger(parsed?.baseVersion) && typeof parsed.action === 'string' && lineOk
+      ? parsed
+      : null;
   } catch {
     return null;
   }
@@ -74,8 +76,8 @@ export const clearShotDraft = (shotId: string) => clearDraft(SHOT_PREFIX + shotI
 function draftedIds(): string {
   try {
     return Object.keys(localStorage)
-      .filter((k) => k.startsWith(SHOT_PREFIX))
-      .map((k) => k.slice(SHOT_PREFIX.length))
+      .filter((key) => key.startsWith(SHOT_PREFIX))
+      .map((key) => key.slice(SHOT_PREFIX.length))
       .sort()
       .join(',');
   } catch {

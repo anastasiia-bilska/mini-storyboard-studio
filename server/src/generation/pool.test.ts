@@ -7,11 +7,11 @@ import { openDb } from '../db';
 import { createPool } from './pool';
 import { SIMULATED_FAILURE, defaultDecide, simulateTake, startGeneration } from './simulator';
 
-const flush = () => new Promise((r) => setTimeout(r, 0));
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 function deferred() {
   let resolve!: () => void;
-  let reject!: (e: Error) => void;
+  let reject!: (error: Error) => void;
   const promise = new Promise<void>((res, rej) => ((resolve = res), (reject = rej)));
   return { promise, resolve, reject };
 }
@@ -31,7 +31,7 @@ describe('createPool', () => {
         await job.promise;
       },
     });
-    const ids = Array.from({ length: 9 }, (_, i) => `t${i + 1}`);
+    const ids = Array.from({ length: 9 }, (_slot, index) => `t${index + 1}`);
     ids.forEach((id) => pool.enqueue(id));
     await flush();
     expect(started).toEqual(['t1', 't2', 't3']);
@@ -63,7 +63,7 @@ describe('createPool', () => {
         done.push(id);
       },
     });
-    Array.from({ length: 9 }, (_, i) => `t${i + 1}`).forEach((id) => pool.enqueue(id));
+    Array.from({ length: 9 }, (_slot, index) => `t${index + 1}`).forEach((id) => pool.enqueue(id));
     await flush();
     expect(done).toHaveLength(8);
     expect(pool.active()).toBe(0);
@@ -102,12 +102,12 @@ describe('startGeneration', () => {
       { n: 1, duration: 3, characters: [], extras: [], action: 'a', line: null },
       { n: 2, duration: 3, characters: [], extras: [], action: 'b', line: null },
     ]);
-    const [s1, s2] = db.listShots(sceneId);
-    const ok = db.insertTake(s1.id, 1, 1);
-    const bad = db.insertTake(s2.id, 1, 1);
+    const [firstShot, secondShot] = db.listShots(sceneId);
+    const ok = db.insertTake(firstShot.id, 1, 1);
+    const bad = db.insertTake(secondShot.id, 1, 1);
     const gate = deferred();
     const generation = startGeneration(db, {
-      decide: (t) => ({ ms: 1, fail: t.id === bad.id }),
+      decide: (take) => ({ ms: 1, fail: take.id === bad.id }),
       sleep: () => gate.promise,
       now: () => 42,
     });

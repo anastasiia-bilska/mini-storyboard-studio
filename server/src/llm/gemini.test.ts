@@ -49,7 +49,7 @@ describe('createGeminiClient', () => {
 
   test('a call that never finishes fails with reason timeout', async () => {
     const { llm } = client(() => new Promise<Response>(() => {}), 10);
-    const err = await llm('system', []).catch((e) => e);
+    const err = await llm('system', []).catch((error) => error);
     expect(err).toBeInstanceOf(LlmCallError);
     expect(err.reason).toBe('timeout');
   });
@@ -57,7 +57,7 @@ describe('createGeminiClient', () => {
   test('a fetch that rejects on abort still reports timeout, with no unhandled rejection', async () => {
     const { llm } = client(
       (_url, init) =>
-        new Promise<Response>((_, reject) =>
+        new Promise<Response>((_resolve, reject) =>
           init.signal?.addEventListener('abort', () =>
             reject(new DOMException('aborted', 'AbortError')),
           ),
@@ -65,11 +65,11 @@ describe('createGeminiClient', () => {
       10,
     );
     const unhandled: unknown[] = [];
-    const onUnhandled = (e: unknown) => unhandled.push(e);
+    const onUnhandled = (reason: unknown) => unhandled.push(reason);
     process.on('unhandledRejection', onUnhandled);
     try {
-      expect(await llm('system', []).catch((e) => e)).toMatchObject({ reason: 'timeout' });
-      await new Promise((r) => setTimeout(r, 20));
+      expect(await llm('system', []).catch((error) => error)).toMatchObject({ reason: 'timeout' });
+      await new Promise((resolve) => setTimeout(resolve, 20));
       expect(unhandled).toEqual([]);
     } finally {
       process.off('unhandledRejection', onUnhandled);
@@ -80,7 +80,7 @@ describe('createGeminiClient', () => {
     const { llm } = client(
       async () => new Response('{}', { status: 429, statusText: 'Too Many Requests' }),
     );
-    const err = await llm('system', []).catch((e) => e);
+    const err = await llm('system', []).catch((error) => error);
     expect(err).toMatchObject({ reason: 'http' });
     expect(err.message).toContain('429');
     expect(err.message).not.toContain(KEY);
@@ -89,14 +89,14 @@ describe('createGeminiClient', () => {
   test("an HTTP error carries the provider's own message", async () => {
     const body = JSON.stringify({ error: { code: 400, message: 'API key not valid.' } });
     const { llm } = client(async () => new Response(body, { status: 400 }));
-    const err = await llm('system', []).catch((e) => e);
+    const err = await llm('system', []).catch((error) => error);
     expect(err).toMatchObject({ reason: 'http' });
     expect(err.message).toBe('HTTP 400: API key not valid.');
   });
 
   test('a 200 that is not JSON fails as a call, not as a SyntaxError', async () => {
     const { llm } = client(async () => new Response('<html>proxy</html>', { status: 200 }));
-    const err = await llm('system', []).catch((e) => e);
+    const err = await llm('system', []).catch((error) => error);
     expect(err).toBeInstanceOf(LlmCallError);
     expect(err).toMatchObject({ reason: 'response', message: 'response is not JSON' });
   });
@@ -111,21 +111,23 @@ describe('createGeminiClient', () => {
     [{ candidates: [{ finishReason: 'STOP', content: { parts: [] } }] }, 'empty'],
   ])('a blocked, cut off or empty answer fails as a call (%#)', async (body, why) => {
     const { llm } = client(async () => new Response(JSON.stringify(body), { status: 200 }));
-    const err = await llm('system', []).catch((e) => e);
+    const err = await llm('system', []).catch((error) => error);
     expect(err).toBeInstanceOf(LlmCallError);
     expect(err).toMatchObject({ reason: 'response', message: `no usable answer: ${why}` });
   });
 
   test('a body that breaks off while reading fails with reason network', async () => {
-    const broken = new ReadableStream({ start: (c) => c.error(new TypeError('terminated')) });
+    const broken = new ReadableStream({
+      start: (controller) => controller.error(new TypeError('terminated')),
+    });
     const { llm } = client(async () => new Response(broken, { status: 200 }));
-    expect(await llm('system', []).catch((e) => e)).toMatchObject({ reason: 'network' });
+    expect(await llm('system', []).catch((error) => error)).toMatchObject({ reason: 'network' });
   });
 
   test('a network failure fails with reason network', async () => {
     const { llm } = client(async () => {
       throw new TypeError('fetch failed');
     });
-    expect(await llm('system', []).catch((e) => e)).toMatchObject({ reason: 'network' });
+    expect(await llm('system', []).catch((error) => error)).toMatchObject({ reason: 'network' });
   });
 });

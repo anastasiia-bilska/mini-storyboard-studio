@@ -38,7 +38,7 @@ export function createGeminiClient(opts: {
   return async (system, messages) => {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const timeout = new Promise<never>((_, reject) => {
+    const timeout = new Promise<never>((_resolve, reject) => {
       timer = setTimeout(() => {
         // Reject first: abort() makes fetch reject too, and the timeout must win the race.
         reject(new LlmCallError('timeout', `timeout after ${timeoutMs / 1000} s`));
@@ -51,7 +51,10 @@ export function createGeminiClient(opts: {
       headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
-        contents: messages.map((m) => ({ role: m.role, parts: [{ text: m.text }] })),
+        contents: messages.map((message) => ({
+          role: message.role,
+          parts: [{ text: message.text }],
+        })),
         generationConfig: {
           responseMimeType: 'application/json',
           responseJsonSchema: RESPONSE_SCHEMA,
@@ -79,7 +82,7 @@ export function createGeminiClient(opts: {
       }
       // Blocked, cut off or empty: no answer to correct, so a failed call, not an attempt.
       const candidate = body.candidates?.[0];
-      const text = (candidate?.content?.parts ?? []).map((p) => p.text ?? '').join('');
+      const text = (candidate?.content?.parts ?? []).map((part) => part.text ?? '').join('');
       const stop = candidate?.finishReason ?? 'STOP';
       if (!candidate || stop !== 'STOP' || !text) {
         const why = body.promptFeedback?.blockReason ?? (stop !== 'STOP' ? stop : 'empty');

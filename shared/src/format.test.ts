@@ -2,8 +2,8 @@ import { describe, expect, test } from 'vitest';
 import { formatAttemptSummary } from './format';
 import type { Attempt } from './types';
 
-const attempt = (n: number, errors: string[], tokens: number | null): Attempt => ({
-  n,
+const attempt = (attemptNumber: number, errors: string[], tokens: number | null): Attempt => ({
+  n: attemptNumber,
   errors,
   tokens,
   ms: 100,

@@ -45,8 +45,8 @@ export function SplitScene({ board, onSceneCreated, refresh }: Props) {
         clearDraft(draftKey);
         onSceneCreated(sceneId);
       }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Request failed');
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Request failed');
     } finally {
       setBusy(false);
     }
@@ -63,7 +63,7 @@ export function SplitScene({ board, onSceneCreated, refresh }: Props) {
           fullWidth
           value={text}
           disabled={running}
-          onChange={(e) => edit(e.target.value)}
+          onChange={(event) => edit(event.target.value)}
         />
         {error && <Alert severity="error">{error}</Alert>}
         <Stack direction="row" spacing={1}>

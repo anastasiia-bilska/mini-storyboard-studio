@@ -36,19 +36,19 @@ export async function runSmoke(llm: LlmClient, runs: number, now: () => number):
     );
     const callFailed = !result.ok && result.failure.startsWith('LLM call failed');
     const counts = new Map<string, number>();
-    for (const a of result.attempts) {
-      for (const e of a.errors) {
-        const rule = callFailed ? 'call' : ruleOf(e);
+    for (const attempt of result.attempts) {
+      for (const error of attempt.errors) {
+        const rule = callFailed ? 'call' : ruleOf(error);
         counts.set(rule, (counts.get(rule) ?? 0) + 1);
       }
     }
-    const known = result.attempts.filter((a) => a.tokens !== null);
+    const known = result.attempts.filter((attempt) => attempt.tokens !== null);
     rows.push({
       run,
       ok: result.ok,
       attempt: result.ok ? result.attempts.length : null,
-      rules: [...counts].map(([rule, n]) => `${rule}×${n}`),
-      tokens: known.length ? known.reduce((sum, a) => sum + (a.tokens ?? 0), 0) : null,
+      rules: [...counts].map(([rule, count]) => `${rule}×${count}`),
+      tokens: known.length ? known.reduce((sum, attempt) => sum + (attempt.tokens ?? 0), 0) : null,
       ms: now() - started,
     });
   }
@@ -56,21 +56,21 @@ export async function runSmoke(llm: LlmClient, runs: number, now: () => number):
 }
 
 export function formatTable(rows: Row[]): string {
-  const cells = (r: [string, string, string, string, string, string]) =>
-    r
-      .map((c, i) => c.padEnd([4, 7, 8, 24, 8, 6][i]))
+  const cells = (row: [string, string, string, string, string, string]) =>
+    row
+      .map((cell, index) => cell.padEnd([4, 7, 8, 24, 8, 6][index]))
       .join('')
       .trimEnd();
   return [
     cells(['run', 'result', 'attempt', 'issues', 'tokens', 'ms']),
-    ...rows.map((r) =>
+    ...rows.map((row) =>
       cells([
-        String(r.run),
-        r.ok ? 'ok' : 'fail',
-        r.attempt === null ? '-' : String(r.attempt),
-        r.rules.length ? r.rules.join(' ') : '-',
-        r.tokens === null ? '-' : String(r.tokens),
-        String(r.ms),
+        String(row.run),
+        row.ok ? 'ok' : 'fail',
+        row.attempt === null ? '-' : String(row.attempt),
+        row.rules.length ? row.rules.join(' ') : '-',
+        row.tokens === null ? '-' : String(row.tokens),
+        String(row.ms),
       ]),
     ),
   ].join('\n');
@@ -93,7 +93,7 @@ async function main() {
   console.log(`Model ${model}, 5 runs of the example scene, one after another.\n`);
   const rows = await runSmoke(createGeminiClient({ apiKey, model }), 5, Date.now);
   console.log(formatTable(rows));
-  process.exit(rows.every((r) => r.ok) ? 0 : 1);
+  process.exit(rows.every((row) => row.ok) ? 0 : 1);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();

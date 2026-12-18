@@ -18,15 +18,15 @@ const chunked = (lines = parseDialogue(EXAMPLE_SCENE)): LlmShot[] =>
   lines.flatMap(({ speaker, text }) => {
     const words = text.split(/\s+/);
     const out: LlmShot[] = [];
-    for (let i = 0; i < words.length; i += 12)
-      out.push(shot(speaker, words.slice(i, i + 12).join(' ')));
+    for (let start = 0; start < words.length; start += 12)
+      out.push(shot(speaker, words.slice(start, start + 12).join(' ')));
     return out;
   });
 
 describe('parseDialogue', () => {
   test('the assignment scene has three lines: claire, maya, claire', () => {
     const lines = parseDialogue(EXAMPLE_SCENE);
-    expect(lines.map((l) => l.speaker)).toEqual(['claire', 'maya', 'claire']);
+    expect(lines.map((line) => line.speaker)).toEqual(['claire', 'maya', 'claire']);
     expect(countWords(lines[0].text)).toBe(46);
     expect(lines[0].text.startsWith("You weren't supposed")).toBe(true);
     expect(lines[0].text).not.toContain('\n');
@@ -47,9 +47,9 @@ describe('compareDialogue', () => {
   });
 
   test('a shortened line names the word where it starts to differ', () => {
-    const cut = expected.map((l) => ({
-      ...l,
-      text: l.text.replace('I wanted to tell you myself, ', ''),
+    const cut = expected.map((line) => ({
+      ...line,
+      text: line.text.replace('I wanted to tell you myself, ', ''),
     }));
     expect(cut[0].text).not.toBe(expected[0].text);
     const issue = compareDialogue(expected, chunked(cut));
@@ -68,8 +68,8 @@ describe('compareDialogue', () => {
   });
 
   test('the same words given to another speaker are a difference', () => {
-    const moved = chunked().map((s) =>
-      s.line?.speaker === 'maya' ? shot('claire', s.line.text) : s,
+    const moved = chunked().map((original) =>
+      original.line?.speaker === 'maya' ? shot('claire', original.line.text) : original,
     );
     expect(compareDialogue(expected, moved)?.message).toMatch(/starting at word 47 \(maya\)/);
   });

@@ -30,20 +30,20 @@ export function SceneHistory({ scene }: Props) {
             Split
           </Typography>
           {attempts.length > 0 && <Typography>{formatAttemptSummary(attempts)}</Typography>}
-          {attempts.map((a) => (
-            <Box key={a.n} sx={{ mt: 1 }}>
+          {attempts.map((attempt) => (
+            <Box key={attempt.n} sx={{ mt: 1 }}>
               <Typography variant="body2">
-                {`Attempt ${a.n} of ${MAX_SPLIT_ATTEMPTS} · ${
-                  a.errors.length === 0
+                {`Attempt ${attempt.n} of ${MAX_SPLIT_ATTEMPTS} · ${
+                  attempt.errors.length === 0
                     ? 'passed'
-                    : `${a.errors.length} ${a.errors.length === 1 ? 'issue' : 'issues'}`
+                    : `${attempt.errors.length} ${attempt.errors.length === 1 ? 'issue' : 'issues'}`
                 }`}
               </Typography>
-              {a.errors.length > 0 && (
+              {attempt.errors.length > 0 && (
                 <Box component="ul" sx={{ m: 0, pl: 3 }}>
-                  {a.errors.map((e, i) => (
-                    <Typography component="li" variant="body2" color="text.secondary" key={i}>
-                      {e}
+                  {attempt.errors.map((error, index) => (
+                    <Typography component="li" variant="body2" color="text.secondary" key={index}>
+                      {error}
                     </Typography>
                   ))}
                 </Box>

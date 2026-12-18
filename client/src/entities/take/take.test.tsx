@@ -78,8 +78,8 @@ describe('TakeThumb', () => {
 });
 
 test('the approved take carries a check and says so in its name', () => {
-  const takes = [makeTake({ id: 'a' }), makeTake({ id: 'b' })].map((t) => ({
-    ...t,
+  const takes = [makeTake({ id: 'a' }), makeTake({ id: 'b' })].map((take) => ({
+    ...take,
     beforeEdit: false,
   }));
   render(<TakeStrip takes={takes} selectedId="b" approvedId="a" onSelect={() => {}} />);

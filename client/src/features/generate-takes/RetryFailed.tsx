@@ -7,7 +7,7 @@ import { Hint, RefreshIcon } from '../../shared/ui';
 type Props = { shots: ShotView[]; refresh: () => Promise<void> };
 
 export function RetryFailed({ shots, refresh }: Props) {
-  const failed = shots.filter((s) => s.status === 'error');
+  const failed = shots.filter((shot) => shot.status === 'error');
   const { run, busy, error } = useCommand();
   return (
     <>
@@ -21,7 +21,7 @@ export function RetryFailed({ shots, refresh }: Props) {
           onClick={() =>
             run(async () => {
               await generate(
-                failed.map((s) => s.id),
+                failed.map((shot) => shot.id),
                 'retry',
               );
               await refresh();

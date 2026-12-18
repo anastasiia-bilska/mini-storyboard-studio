@@ -38,33 +38,33 @@ export type TakePatch = Partial<
   Pick<Take, 'status' | 'imageUrl' | 'error' | 'startedAt' | 'finishedAt'>
 >;
 
-const toShot = (r: Row): Shot => ({
-  id: r.id as string,
-  sceneId: r.scene_id as string,
-  n: r.n as number,
-  duration: r.duration as number,
-  characters: JSON.parse(r.characters as string),
-  extras: JSON.parse(r.extras as string),
-  action: r.action as string,
-  line: r.line === null ? null : JSON.parse(r.line as string),
-  version: r.version as number,
-  approvedTakeId: (r.approved_take_id as string | null) ?? null,
-  title: (r.title as string | null) ?? null,
-  shotType: (r.shot_type as string | null) ?? null,
-  setting: (r.setting as string | null) ?? null,
+const toShot = (row: Row): Shot => ({
+  id: row.id as string,
+  sceneId: row.scene_id as string,
+  n: row.n as number,
+  duration: row.duration as number,
+  characters: JSON.parse(row.characters as string),
+  extras: JSON.parse(row.extras as string),
+  action: row.action as string,
+  line: row.line === null ? null : JSON.parse(row.line as string),
+  version: row.version as number,
+  approvedTakeId: (row.approved_take_id as string | null) ?? null,
+  title: (row.title as string | null) ?? null,
+  shotType: (row.shot_type as string | null) ?? null,
+  setting: (row.setting as string | null) ?? null,
 });
 
-const toTake = (r: Row): Take => ({
-  id: r.id as string,
-  shotId: r.shot_id as string,
-  shotVersion: r.shot_version as number,
-  status: r.status as TakeStatus,
-  imageUrl: (r.image_url as string | null) ?? null,
-  error: (r.error as string | null) ?? null,
-  queuedAt: r.queued_at as number,
-  startedAt: (r.started_at as number | null) ?? null,
-  finishedAt: (r.finished_at as number | null) ?? null,
-  shotText: r.shot_text ? JSON.parse(r.shot_text as string) : null,
+const toTake = (row: Row): Take => ({
+  id: row.id as string,
+  shotId: row.shot_id as string,
+  shotVersion: row.shot_version as number,
+  status: row.status as TakeStatus,
+  imageUrl: (row.image_url as string | null) ?? null,
+  error: (row.error as string | null) ?? null,
+  queuedAt: row.queued_at as number,
+  startedAt: (row.started_at as number | null) ?? null,
+  finishedAt: (row.finished_at as number | null) ?? null,
+  shotText: row.shot_text ? JSON.parse(row.shot_text as string) : null,
 });
 
 export function openDb(path: string) {
@@ -74,11 +74,12 @@ export function openDb(path: string) {
   const seed = sql.prepare(
     'INSERT OR IGNORE INTO characters (id, name, look, outfit) VALUES (?, ?, ?, ?)',
   );
-  for (const c of CHARACTERS) seed.run(c.id, c.name, c.look, c.outfit);
+  for (const character of CHARACTERS)
+    seed.run(character.id, character.name, character.look, character.outfit);
   // A name Anya gave the scene; null = derived from its text. Added later, so older files get it here.
   const addColumn = (table: string, column: string) => {
     const cols = (sql.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map(
-      (c) => c.name,
+      (column) => column.name,
     );
     if (!cols.includes(column)) sql.exec(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT`);
   };
@@ -148,16 +149,16 @@ export function openDb(path: string) {
     },
 
     getScene(id: string): { id: string; text: string; split: SplitRecord } | null {
-      const r = sql.prepare('SELECT * FROM scenes WHERE id = ?').get(id);
-      if (!r) return null;
+      const row = sql.prepare('SELECT * FROM scenes WHERE id = ?').get(id);
+      if (!row) return null;
       const split: SplitRecord = {
-        status: r.split_status as SplitRecord['status'],
-        attempts: JSON.parse(r.attempts as string),
-        failure: (r.split_failure as string | null) ?? null,
-        currentAttempt: r.current_attempt as number,
+        status: row.split_status as SplitRecord['status'],
+        attempts: JSON.parse(row.attempts as string),
+        failure: (row.split_failure as string | null) ?? null,
+        currentAttempt: row.current_attempt as number,
       };
-      if (r.dialogue_check) split.dialogueCheck = r.dialogue_check as DialogueCheck;
-      return { id: r.id as string, text: r.text as string, split };
+      if (row.dialogue_check) split.dialogueCheck = row.dialogue_check as DialogueCheck;
+      return { id: row.id as string, text: row.text as string, split };
     },
 
     listScenes(): {
@@ -190,19 +191,19 @@ export function openDb(path: string) {
       );
       // Numbered by position: the model's `n` can repeat or skip.
       // No transaction of its own: the caller wraps it in tx() together with the split status.
-      shots.forEach((s, i) => {
+      shots.forEach((shot, index) => {
         insert.run(
           randomUUID(),
           sceneId,
-          i + 1,
-          s.duration,
-          JSON.stringify(s.characters),
-          JSON.stringify(s.extras),
-          s.action,
-          s.line === null ? null : JSON.stringify(s.line),
-          s.title?.trim() || null,
-          s.shot_type ?? null,
-          s.setting?.trim() || null,
+          index + 1,
+          shot.duration,
+          JSON.stringify(shot.characters),
+          JSON.stringify(shot.extras),
+          shot.action,
+          shot.line === null ? null : JSON.stringify(shot.line),
+          shot.title?.trim() || null,
+          shot.shot_type ?? null,
+          shot.setting?.trim() || null,
         );
       });
     },
@@ -221,8 +222,8 @@ export function openDb(path: string) {
     },
 
     getShot(id: string): Shot | null {
-      const r = sql.prepare('SELECT * FROM shots WHERE id = ?').get(id);
-      return r ? toShot(r) : null;
+      const row = sql.prepare('SELECT * FROM shots WHERE id = ?').get(id);
+      return row ? toShot(row) : null;
     },
 
     /** Takes of one shot, oldest first (FIFO by seq). */
@@ -234,8 +235,8 @@ export function openDb(path: string) {
     },
 
     getTake(id: string): Take | null {
-      const r = sql.prepare('SELECT * FROM takes WHERE id = ?').get(id);
-      return r ? toTake(r) : null;
+      const row = sql.prepare('SELECT * FROM takes WHERE id = ?').get(id);
+      return row ? toTake(row) : null;
     },
 
     /** Takes of all scenes with this status, in queue order (seq). */
@@ -270,8 +271,10 @@ export function openDb(path: string) {
       const keys = Object.keys(patch) as (keyof TakePatch)[];
       if (keys.length === 0) return;
       sql
-        .prepare(`UPDATE takes SET ${keys.map((k) => `${cols[k]} = ?`).join(', ')} WHERE id = ?`)
-        .run(...keys.map((k) => patch[k] ?? null), takeId);
+        .prepare(
+          `UPDATE takes SET ${keys.map((key) => `${cols[key]} = ?`).join(', ')} WHERE id = ?`,
+        )
+        .run(...keys.map((key) => patch[key] ?? null), takeId);
     },
 
     updateShot(id: string, fields: { action: string; line: LlmShot['line']; version: number }) {
@@ -291,8 +294,8 @@ export function openDb(path: string) {
       sql.prepare('UPDATE scenes SET title = ? WHERE id = ?').run(title, id);
     },
 
-    setShotNumber(id: string, n: number) {
-      sql.prepare('UPDATE shots SET n = ? WHERE id = ?').run(n, id);
+    setShotNumber(id: string, position: number) {
+      sql.prepare('UPDATE shots SET n = ? WHERE id = ?').run(position, id);
     },
 
     setApproval(shotId: string, takeId: string | null) {

@@ -25,4 +25,4 @@ ${JSON.stringify(characters, null, 2)}`;
 export const buildScenePrompt = (sceneText: string) => `Scene:\n\n${sceneText}`;
 
 export const buildCorrectionPrompt = (errors: string[]) =>
-  `Your answer failed the checks:\n${errors.map((e) => `- ${e}`).join('\n')}\n\nFix these problems and return the full corrected list of shots.`;
+  `Your answer failed the checks:\n${errors.map((error) => `- ${error}`).join('\n')}\n\nFix these problems and return the full corrected list of shots.`;

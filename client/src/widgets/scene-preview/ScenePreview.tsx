@@ -39,27 +39,30 @@ type Props = {
 // The approved take (even one from before an edit), else the latest ready one for the current
 // text; null = nothing to show yet.
 const previewTake = (shot: ShotView) => {
-  const ready = shot.takes.filter((t) => t.status === 'done' && t.imageUrl);
+  const ready = shot.takes.filter((take) => take.status === 'done' && take.imageUrl);
   return (
-    ready.find((t) => t.id === shot.approvedTakeId) ??
-    ready.filter((t) => !t.beforeEdit).at(-1) ??
+    ready.find((take) => take.id === shot.approvedTakeId) ??
+    ready.filter((take) => !take.beforeEdit).at(-1) ??
     null
   );
 };
 
-const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const clock = (seconds: number) =>
+  `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
 // A timed frame preview of the scene (design 17/19), not motion video: each shot holds its
 // frame for its duration; a shot without a frame holds a placeholder for the same time.
 export function ScenePreview({ shots, sceneTitle, startShotId, onOpenShot, onClose }: Props) {
-  const starts = shots.map((_, i) => shots.slice(0, i).reduce((sum, s) => sum + s.duration, 0));
-  const total = shots.reduce((sum, s) => sum + s.duration, 0);
-  const [t, setT] = useState(
+  const starts = shots.map((_shot, shotIndex) =>
+    shots.slice(0, shotIndex).reduce((sum, shot) => sum + shot.duration, 0),
+  );
+  const total = shots.reduce((sum, shot) => sum + shot.duration, 0);
+  const [position, setPosition] = useState(
     () =>
       starts[
         Math.max(
           0,
-          shots.findIndex((s) => s.id === startShotId),
+          shots.findIndex((shot) => shot.id === startShotId),
         )
       ] ?? 0,
   );
@@ -79,46 +82,46 @@ export function ScenePreview({ shots, sceneTitle, startShotId, onOpenShot, onClo
     setRecorded(0);
     try {
       const blob = await recordScene(
-        shots.map((s) => ({
-          n: s.n,
-          seconds: s.duration,
-          frameUrl: previewTake(s)?.imageUrl ?? null,
+        shots.map((shot) => ({
+          n: shot.n,
+          seconds: shot.duration,
+          frameUrl: previewTake(shot)?.imageUrl ?? null,
         })),
         setRecorded,
         abort.signal,
       );
       if (abort.signal.aborted) return;
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `${sceneTitle ?? 'scene'}.${videoFormat()?.ext ?? 'webm'}`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
-    } catch (e) {
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `${sceneTitle ?? 'scene'}.${videoFormat()?.ext ?? 'webm'}`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+    } catch (error) {
       if (abort.signal.aborted) return;
-      setRecordError(e instanceof Error ? e.message : 'The video could not be made');
+      setRecordError(error instanceof Error ? error.message : 'The video could not be made');
     } finally {
       if (!abort.signal.aborted) setRecorded(null);
     }
   };
-  const ended = t >= total;
+  const ended = position >= total;
   const running = playing && !ended;
 
   useEffect(() => {
     if (!running) return;
     // ponytail: 0.1 s per tick, may lag a little on a busy tab; fine for a frame preview.
-    const id = setInterval(() => setT((p) => Math.min(total, p + 0.1)), 100);
+    const id = setInterval(() => setPosition((previous) => Math.min(total, previous + 0.1)), 100);
     return () => clearInterval(id);
   }, [running, total]);
 
   const index = Math.max(
     0,
-    starts.findLastIndex((s) => s <= t),
+    starts.findLastIndex((start) => start <= position),
   );
   const shot = shots[index];
   if (!shot) return null;
   const take = previewTake(shot);
   const takeNumber = take ? shot.takes.indexOf(take) + 1 : 0;
-  const withFrames = shots.filter((s) => previewTake(s)).length;
+  const withFrames = shots.filter((shot) => previewTake(shot)).length;
   // The frame takes the window's height minus the dialog margins (not in full screen), the title
   // and the controls, so the whole frame and the controls are always in view.
   const frameHeight = `clamp(230px, calc(100dvh - ${full ? 215 : 320}px), 900px)`;
@@ -252,40 +255,40 @@ export function ScenePreview({ shots, sceneTitle, startShotId, onOpenShot, onClo
             Scene sequence
           </Typography>
           <List disablePadding>
-            {shots.map((s, i) => (
+            {shots.map((shot, rowIndex) => (
               <Stack
-                key={s.id}
+                key={shot.id}
                 component="li"
                 direction="row"
                 sx={{ alignItems: 'center', borderBottom: 1, borderColor: 'divider' }}
               >
                 <ListItemButton
-                  selected={i === index}
-                  aria-current={i === index ? 'true' : undefined}
-                  onClick={() => setT(starts[i])}
+                  selected={rowIndex === index}
+                  aria-current={rowIndex === index ? 'true' : undefined}
+                  onClick={() => setPosition(starts[rowIndex])}
                   sx={{ gap: 1, px: 1, py: 0.75 }}
                 >
                   <Typography variant="body2" sx={{ flex: 1, whiteSpace: 'nowrap' }}>
-                    {`Shot ${s.n}`}
+                    {`Shot ${shot.n}`}
                   </Typography>
                   <Typography variant="caption" color="text.secondary">
-                    {`${s.duration} s`}
+                    {`${shot.duration} s`}
                   </Typography>
                   <Stack
                     direction="row"
                     spacing={0.5}
                     sx={{ alignItems: 'center', minWidth: 96, color: 'text.secondary' }}
                   >
-                    <ShotStatusIcon shot={s} />
+                    <ShotStatusIcon shot={shot} />
                     <Typography variant="caption">
-                      {s.approvedTakeId ? 'Approved' : <ShotStatusText shot={s} />}
+                      {shot.approvedTakeId ? 'Approved' : <ShotStatusText shot={shot} />}
                     </Typography>
                   </Stack>
                 </ListItemButton>
                 <Button
                   size="small"
-                  aria-label={`Open shot ${s.n}`}
-                  onClick={() => onOpenShot(s.id)}
+                  aria-label={`Open shot ${shot.n}`}
+                  onClick={() => onOpenShot(shot.id)}
                   sx={{ minWidth: 48, color: 'inherit', textTransform: 'none', fontSize: 12 }}
                 >
                   Open
@@ -301,7 +304,7 @@ export function ScenePreview({ shots, sceneTitle, startShotId, onOpenShot, onClo
             color="primary"
             aria-label={running ? 'Pause preview' : 'Play preview'}
             onClick={() => {
-              if (ended) setT(0);
+              if (ended) setPosition(0);
               setPlaying(!running);
             }}
           >
@@ -310,22 +313,22 @@ export function ScenePreview({ shots, sceneTitle, startShotId, onOpenShot, onClo
           <IconButton
             aria-label="Restart preview"
             onClick={() => {
-              setT(0);
+              setPosition(0);
               setPlaying(true);
             }}
           >
             <RestartIcon />
           </IconButton>
           <Typography variant="body2" sx={{ minWidth: 80, fontVariantNumeric: 'tabular-nums' }}>
-            {`${clock(t)} / ${clock(total)}`}
+            {`${clock(position)} / ${clock(total)}`}
           </Typography>
           <Slider
             aria-label="Scene playback position"
-            value={t}
+            value={position}
             min={0}
             max={total}
             step={0.1}
-            onChange={(_, v) => setT(v as number)}
+            onChange={(_event, value) => setPosition(value as number)}
           />
           <Typography variant="caption" sx={{ whiteSpace: 'nowrap' }}>
             {`Shot ${shot.n}`}

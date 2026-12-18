@@ -60,7 +60,7 @@ const STATUS_COLOR = {
   error: 'error',
 } as const;
 
-const nameOf = (id: string) => CHARACTERS.find((c) => c.id === id)?.name ?? id;
+const nameOf = (id: string) => CHARACTERS.find((character) => character.id === id)?.name ?? id;
 
 // A read-only detail of the shot, as in the design: a small label over the value.
 function Block({ label, children }: { label: string; children: ReactNode }) {
@@ -80,9 +80,9 @@ function Block({ label, children }: { label: string; children: ReactNode }) {
 
 type PlaceholderTake = { status: string; error: string | null; startedAt: number | null };
 
-const placeholderText = (take: PlaceholderTake, n: number, now: number) =>
+const placeholderText = (take: PlaceholderTake, takeNumber: number, now: number) =>
   take.status === 'error'
-    ? `Take ${n} failed: ${take.error ?? 'no reason given'}. Generate a new take.`
+    ? `Take ${takeNumber} failed: ${take.error ?? 'no reason given'}. Generate a new take.`
     : take.status === 'queued'
       ? 'Waiting in the queue'
       : `Generating the frame · ${formatElapsed(now - (take.startedAt ?? now))}`;
@@ -90,19 +90,26 @@ const placeholderText = (take: PlaceholderTake, n: number, now: number) =>
 // ← and → step through the shots, unless Anya is typing, on tabs, or in a dialog.
 function useArrowKeys(onPrev?: () => void, onNext?: () => void) {
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-      const el = e.target instanceof HTMLElement ? e.target : null;
+    const onKey = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey
+      )
+        return;
+      const element = event.target instanceof HTMLElement ? event.target : null;
       const busy =
-        el?.isContentEditable ||
-        ['INPUT', 'TEXTAREA', 'SELECT'].includes(el?.tagName ?? '') ||
-        ['tab', 'slider'].includes(el?.getAttribute('role') ?? '') ||
+        element?.isContentEditable ||
+        ['INPUT', 'TEXTAREA', 'SELECT'].includes(element?.tagName ?? '') ||
+        ['tab', 'slider'].includes(element?.getAttribute('role') ?? '') ||
         document.querySelector('[role="dialog"]') !== null;
       if (busy) return;
-      if (e.key === 'ArrowLeft') onPrev?.();
-      else if (e.key === 'ArrowRight') onNext?.();
+      if (event.key === 'ArrowLeft') onPrev?.();
+      else if (event.key === 'ArrowRight') onNext?.();
       else return;
-      e.preventDefault();
+      event.preventDefault();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -114,26 +121,26 @@ export function ShotPanel({ shot, refresh, nav, onPreviewFromHere }: Props) {
   const [pickedId, setPickedId] = useState<string | null>(null);
   // After an edit the shot has an empty take for the new text, waiting for Generate; older takes
   // keep their own text (ADR-031). It is shown first unless a take is approved.
-  const awaiting = shot.takes.length > 0 && shot.takes.every((t) => t.beforeEdit);
+  const awaiting = shot.takes.length > 0 && shot.takes.every((take) => take.beforeEdit);
   const onSlot = pickedId === NEW || (pickedId === null && awaiting && !shot.approvedTakeId);
   const viewing = onSlot
     ? awaiting
       ? null
       : (shot.takes.at(-1) ?? null) // the slot was just generated: follow the new take
-    : (shot.takes.find((t) => t.id === pickedId) ?? pickViewingTake(shot));
+    : (shot.takes.find((take) => take.id === pickedId) ?? pickViewingTake(shot));
   const viewingNumber = viewing ? shot.takes.indexOf(viewing) + 1 : 0;
   const inWork = viewing?.status === 'queued' || viewing?.status === 'generating';
   const now = useNow(shot.status === 'generating' || viewing?.status === 'generating');
   const active = isShotActive(shot);
   useArrowKeys(nav?.onPrev, nav?.onNext);
-  const approvedNumber = shot.takes.findIndex((t) => t.id === shot.approvedTakeId) + 1;
+  const approvedNumber = shot.takes.findIndex((take) => take.id === shot.approvedTakeId) + 1;
   const drafted = useDraftedShotIds().has(shot.id);
   // A shot with a local draft opens straight in edit mode, so the draft is in view.
   const [editing, setEditing] = useState(() => readShotDraft(shot.id) !== null);
   // As in the design: when the shot's latest take failed, say why and which take can still be approved.
   const lastIndex = shot.takes.length - 1;
   const last = shot.takes[lastIndex];
-  const approvable = shot.takes.findIndex((t) => t.status === 'done');
+  const approvable = shot.takes.findIndex((take) => take.status === 'done');
   // A take from before an edit shows the text it was made from (ADR-031); editing is always current.
   const old = !editing && viewing?.beforeEdit ? viewing : null;
   const shown = old?.shotText ? { ...shot, ...old.shotText } : shot;
@@ -236,7 +243,9 @@ export function ShotPanel({ shot, refresh, nav, onPreviewFromHere }: Props) {
                 <Hint block title="Open full screen">
                   <ButtonBase
                     aria-label={`Open take ${viewingNumber} full screen`}
-                    onClick={(e) => void e.currentTarget.querySelector('img')?.requestFullscreen()}
+                    onClick={(event) =>
+                      void event.currentTarget.querySelector('img')?.requestFullscreen()
+                    }
                     sx={{ width: '100%', height: '100%', cursor: 'zoom-in' }}
                   >
                     <Box
@@ -378,11 +387,14 @@ export function ShotPanel({ shot, refresh, nav, onPreviewFromHere }: Props) {
                 </Typography>
                 <Stack direction="row" spacing={1}>
                   {shot.characters.map((id) => {
-                    const c = CHARACTERS.find((x) => x.id === id);
+                    const character = CHARACTERS.find((candidate) => candidate.id === id);
                     // Focusable, so the description is reachable from the keyboard too.
                     return (
-                      <Tooltip key={id} title={c ? `${c.look}; ${c.outfit}` : ''}>
-                        <Chip label={c?.name ?? id} size="small" tabIndex={0} />
+                      <Tooltip
+                        key={id}
+                        title={character ? `${character.look}; ${character.outfit}` : ''}
+                      >
+                        <Chip label={character?.name ?? id} size="small" tabIndex={0} />
                       </Tooltip>
                     );
                   })}

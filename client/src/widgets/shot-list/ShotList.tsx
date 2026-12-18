@@ -41,16 +41,16 @@ export function ShotList({ shots, selectedId, onSelect, onReorder }: Props) {
   const [dragId, setDragId] = useState<string | null>(null);
   const { run, busy, error } = useCommand();
 
-  const byId = new Map(shots.map((s) => [s.id, s]));
+  const byId = new Map(shots.map((shot) => [shot.id, shot]));
   const ordered = order
-    ? order.map((id) => byId.get(id)).filter((s): s is ShotView => s !== undefined)
+    ? order.map((id) => byId.get(id)).filter((shot): shot is ShotView => shot !== undefined)
     : shots;
-  const approved = shots.filter((s) => s.approvedTakeId).length;
+  const approved = shots.filter((shot) => shot.approvedTakeId).length;
   const visible =
-    filter === 'all' || reordering ? ordered : ordered.filter((s) => !s.approvedTakeId);
+    filter === 'all' || reordering ? ordered : ordered.filter((shot) => !shot.approvedTakeId);
 
   const save = (ids: string[]) => {
-    if (!onReorder || ids.join() === shots.map((s) => s.id).join()) return setOrder(null);
+    if (!onReorder || ids.join() === shots.map((shot) => shot.id).join()) return setOrder(null);
     setOrder(ids);
     void run(async () => {
       try {
@@ -60,7 +60,7 @@ export function ShotList({ shots, selectedId, onSelect, onReorder }: Props) {
       }
     });
   };
-  const ids = () => ordered.map((s) => s.id);
+  const ids = () => ordered.map((shot) => shot.id);
 
   return (
     <Paper variant="outlined" sx={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
@@ -84,7 +84,7 @@ export function ShotList({ shots, selectedId, onSelect, onReorder }: Props) {
       </Stack>
       <Tabs
         value={reordering ? 'all' : filter}
-        onChange={(_, v: 'all' | 'review') => setFilter(v)}
+        onChange={(_event, value: 'all' | 'review') => setFilter(value)}
         variant="fullWidth"
         sx={{ minHeight: 40, borderBottom: 1, borderColor: 'divider' }}
       >
@@ -92,19 +92,19 @@ export function ShotList({ shots, selectedId, onSelect, onReorder }: Props) {
         <Tab value="review" label="To review" disabled={reordering} sx={{ minHeight: 40 }} />
       </Tabs>
       <List component="ul" disablePadding sx={{ overflowY: 'auto', flex: 1 }}>
-        {visible.map((shot, i) => (
+        {visible.map((shot, index) => (
           <ListItem
             key={shot.id}
             disablePadding
             divider
             draggable={reordering && !busy}
             onDragStart={() => setDragId(shot.id)}
-            onDragOver={(e) => {
+            onDragOver={(event) => {
               if (!dragId) return;
-              e.preventDefault();
+              event.preventDefault();
               const all = order ?? ids();
               const from = all.indexOf(dragId);
-              if (from !== i) setOrder(move(all, from, i));
+              if (from !== index) setOrder(move(all, from, index));
             }}
             onDragEnd={() => {
               setDragId(null);
@@ -117,16 +117,16 @@ export function ShotList({ shots, selectedId, onSelect, onReorder }: Props) {
                   <IconButton
                     size="small"
                     aria-label={`Move shot ${shot.n} up`}
-                    disabled={busy || i === 0}
-                    onClick={() => save(move(ids(), i, i - 1))}
+                    disabled={busy || index === 0}
+                    onClick={() => save(move(ids(), index, index - 1))}
                   >
                     <ExpandLessIcon fontSize="small" />
                   </IconButton>
                   <IconButton
                     size="small"
                     aria-label={`Move shot ${shot.n} down`}
-                    disabled={busy || i === visible.length - 1}
-                    onClick={() => save(move(ids(), i, i + 1))}
+                    disabled={busy || index === visible.length - 1}
+                    onClick={() => save(move(ids(), index, index + 1))}
                   >
                     <ExpandMoreIcon fontSize="small" />
                   </IconButton>
@@ -149,7 +149,7 @@ export function ShotList({ shots, selectedId, onSelect, onReorder }: Props) {
               <Stack spacing={0.25} sx={{ flexGrow: 1, minWidth: 0 }}>
                 <Typography component="span" sx={{ fontWeight: 500 }}>
                   {/* While a new order is on its way, show the numbers it will give. */}
-                  {`Shot ${order ? i + 1 : shot.n}`}
+                  {`Shot ${order ? index + 1 : shot.n}`}
                 </Typography>{' '}
                 {/* Literal separators keep the row's text readable: "Shot 2 · 4 s · Failed". */}
                 <Typography component="span" variant="body2" color="text.secondary">
