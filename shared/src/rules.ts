@@ -1,0 +1,55 @@
+import type { LlmShot } from './schema';
+
+export type Issue = { shot: number | null; field: string; message: string };
+
+export const countWords = (text: string): number => text.split(/\s+/).filter(Boolean).length;
+
+export const maxWords = (duration: number): number => Math.floor(duration * 2.5);
+
+// Rules shared by the LLM check and Anya's manual edits (ADR-006).
+function lineIssues(
+  line: LlmShot['line'],
+  duration: number,
+  characters: string[],
+  shot: number | null,
+): Issue[] {
+  if (!line) return [];
+  const issues: Issue[] = [];
+  const words = countWords(line.text);
+  const max = maxWords(duration);
+  if (words > max)
+    issues.push({ shot, field: 'line.text', message: `${words} words; maximum ${max}` });
+  if (!characters.includes(line.speaker)) {
+    issues.push({
+      shot,
+      field: 'line.speaker',
+      message: `Speaker "${line.speaker}" is not in this shot's characters`,
+    });
+  }
+  return issues;
+}
+
+export function validateShots(shots: LlmShot[], characterIds: string[]): Issue[] {
+  return shots.flatMap((s) => {
+    const issues: Issue[] = [];
+    if (s.duration < 2 || s.duration > 6) {
+      issues.push({
+        shot: s.n,
+        field: 'duration',
+        message: `Duration ${s.duration} s; allowed 2–6`,
+      });
+    }
+    for (const id of s.characters) {
+      if (!characterIds.includes(id))
+        issues.push({ shot: s.n, field: 'characters', message: `Unknown character "${id}"` });
+    }
+    return [...issues, ...lineIssues(s.line, s.duration, s.characters, s.n)];
+  });
+}
+
+export function validateShotEdit(
+  edit: { action: string; line: LlmShot['line'] },
+  shot: { duration: number; characters: string[] },
+): Issue[] {
+  return lineIssues(edit.line, shot.duration, shot.characters, null);
+}
