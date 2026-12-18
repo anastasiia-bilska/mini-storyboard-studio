@@ -1,9 +1,8 @@
+import type { Character } from './fixtures';
 import type { Shot } from './types';
 
-type CharacterCard = { id: string; name: string; look: string; outfit: string };
-
 /** Image prompt of the shot's current version: type, setting, action, who is in frame (ADR-006). */
-export function buildImagePrompt(shot: Shot, characters: CharacterCard[]): string {
+export function buildImagePrompt(shot: Shot, characters: Character[]): string {
   const cast = shot.characters.flatMap((id) => {
     const c = characters.find((x) => x.id === id);
     return c ? [`${c.name}: ${c.look}, wearing ${c.outfit}`] : [];

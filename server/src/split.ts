@@ -8,9 +8,9 @@ import {
   MAX_SPLIT_ATTEMPTS,
   validateShots,
   type Attempt,
+  type Character,
   type LlmShot,
 } from '@studio/shared';
-import type { Character } from './db';
 import { LlmCallError, type LlmClient, type LlmMessage } from './llm/gemini';
 import { buildCorrectionPrompt, buildScenePrompt, buildSystemPrompt } from './llm/prompt';
 

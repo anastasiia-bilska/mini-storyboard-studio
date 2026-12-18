@@ -1,4 +1,4 @@
-import type { Character } from '../db';
+import type { Character } from '@studio/shared';
 
 export function buildSystemPrompt(characters: Character[]): string {
   return `You split a TV series scene into shots for AI image generation.

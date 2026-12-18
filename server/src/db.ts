@@ -4,6 +4,7 @@ import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import {
   CHARACTERS,
+  type Character,
   type DialogueCheck,
   type LlmShot,
   type Shot,
@@ -33,7 +34,6 @@ CREATE TABLE IF NOT EXISTS takes (
 );`;
 
 type Row = Record<string, unknown>;
-export type Character = (typeof CHARACTERS)[number];
 export type TakePatch = Partial<
   Pick<Take, 'status' | 'imageUrl' | 'error' | 'startedAt' | 'finishedAt'>
 >;

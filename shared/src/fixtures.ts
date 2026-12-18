@@ -13,6 +13,7 @@ export const CHARACTERS = [
     outfit: 'grey suit, white shirt',
   },
 ];
+export type Character = (typeof CHARACTERS)[number];
 
 export const EXAMPLE_SCENE = `INT. ROOFTOP RESTAURANT — EVENING
 
