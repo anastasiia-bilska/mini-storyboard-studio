@@ -1,0 +1,9 @@
+# Internal working notes (personal data, contact answers) — not for the public repo
+docs/handoff.md
+docs/next-session-prompt.md
+node_modules/
+.env
+data/
+dist/
+test-results/
+playwright-report/
