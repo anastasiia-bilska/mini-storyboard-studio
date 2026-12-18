@@ -160,7 +160,7 @@ export function openDb(path: string) {
 
     insertShots(sceneId: string, shots: LlmShot[]) {
       const insert = sql.prepare(
-        'INSERT INTO shots (id, scene_id, n, duration, characters, extras, action, line) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO shots (id, scene_id, n, duration, characters, extras, action, line, title, shot_type, setting) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       );
       // Numbered by position: the model's `n` can repeat or skip.
       // No transaction of its own: the caller wraps it in tx() together with the split status.
@@ -174,6 +174,9 @@ export function openDb(path: string) {
           JSON.stringify(s.extras),
           s.action,
           s.line === null ? null : JSON.stringify(s.line),
+          s.title?.trim() || null,
+          s.shot_type ?? null,
+          s.setting?.trim() || null,
         );
       });
     },
