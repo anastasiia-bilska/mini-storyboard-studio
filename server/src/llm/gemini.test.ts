@@ -86,6 +86,42 @@ describe('createGeminiClient', () => {
     expect(err.message).not.toContain(KEY);
   });
 
+  test("an HTTP error carries the provider's own message", async () => {
+    const body = JSON.stringify({ error: { code: 400, message: 'API key not valid.' } });
+    const { llm } = client(async () => new Response(body, { status: 400 }));
+    const err = await llm('system', []).catch((e) => e);
+    expect(err).toMatchObject({ reason: 'http' });
+    expect(err.message).toBe('HTTP 400: API key not valid.');
+  });
+
+  test('a 200 that is not JSON fails as a call, not as a SyntaxError', async () => {
+    const { llm } = client(async () => new Response('<html>proxy</html>', { status: 200 }));
+    const err = await llm('system', []).catch((e) => e);
+    expect(err).toBeInstanceOf(LlmCallError);
+    expect(err).toMatchObject({ reason: 'response', message: 'response is not JSON' });
+  });
+
+  test.each([
+    [{ candidates: [{ finishReason: 'SAFETY', content: { parts: [] } }] }, 'SAFETY'],
+    [
+      { candidates: [{ finishReason: 'MAX_TOKENS', content: { parts: [{ text: '{"sh' }] } }] },
+      'MAX_TOKENS',
+    ],
+    [{ promptFeedback: { blockReason: 'OTHER' } }, 'OTHER'],
+    [{ candidates: [{ finishReason: 'STOP', content: { parts: [] } }] }, 'empty'],
+  ])('a blocked, cut off or empty answer fails as a call (%#)', async (body, why) => {
+    const { llm } = client(async () => new Response(JSON.stringify(body), { status: 200 }));
+    const err = await llm('system', []).catch((e) => e);
+    expect(err).toBeInstanceOf(LlmCallError);
+    expect(err).toMatchObject({ reason: 'response', message: `no usable answer: ${why}` });
+  });
+
+  test('a body that breaks off while reading fails with reason network', async () => {
+    const broken = new ReadableStream({ start: (c) => c.error(new TypeError('terminated')) });
+    const { llm } = client(async () => new Response(broken, { status: 200 }));
+    expect(await llm('system', []).catch((e) => e)).toMatchObject({ reason: 'network' });
+  });
+
   test('a network failure fails with reason network', async () => {
     const { llm } = client(async () => {
       throw new TypeError('fetch failed');

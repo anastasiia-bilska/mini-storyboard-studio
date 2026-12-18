@@ -78,7 +78,7 @@ describe('splitScene', () => {
   test('a wrong JSON shape is an attempt with schema errors', async () => {
     const { llm } = fakeLlm([reply([{ ...SHOT, duration: '4' }]), VALID]);
     const result = await run(llm);
-    expect(result.attempts[0].errors[0]).toMatch(/^shots\.0\.duration: /);
+    expect(result.attempts[0].errors[0]).toMatch(/^Shot 1: duration: /);
   });
 
   test('an LLM call failure stops at once, is recorded, and is not retried', async () => {

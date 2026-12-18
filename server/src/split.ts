@@ -9,8 +9,19 @@ type SplitResult =
   | { ok: true; shots: LlmShot[]; attempts: Attempt[] }
   | { ok: false; attempts: Attempt[]; failure: string };
 
+/** `shots.0.duration` → `Shot 1: duration`: the model sees shots numbered from 1. */
+function issuePath(path: PropertyKey[]): string {
+  const [root, index, ...rest] = path;
+  if (root === 'shots' && typeof index === 'number')
+    return [`Shot ${index + 1}`, rest.join('.')].filter(Boolean).join(': ');
+  return path.join('.') || 'response';
+}
+
 /** Parse → schema → rules. Returns the shots or the errors to send back to the model. */
-function check(text: string, characterIds: string[]): { shots: LlmShot[] } | { errors: string[] } {
+function validateReply(
+  text: string,
+  characterIds: string[],
+): { shots: LlmShot[] } | { errors: string[] } {
   let json: unknown;
   try {
     json = JSON.parse(text);
@@ -20,7 +31,7 @@ function check(text: string, characterIds: string[]): { shots: LlmShot[] } | { e
   const parsed = LlmResponseSchema.safeParse(json);
   if (!parsed.success) {
     return {
-      errors: parsed.error.issues.map((i) => `${i.path.join('.') || 'response'}: ${i.message}`),
+      errors: parsed.error.issues.map((i) => `${issuePath(i.path)}: ${i.message}`),
     };
   }
   const issues = validateShots(parsed.data.shots, characterIds);
@@ -49,7 +60,7 @@ export async function splitScene(
       attempts.push({ n, errors: [err.message], tokens: null, ms: deps.now() - started });
       return { ok: false, attempts, failure: `LLM call failed: ${err.message}` };
     }
-    const result = check(reply.text, characterIds);
+    const result = validateReply(reply.text, characterIds);
     const errors = 'errors' in result ? result.errors : [];
     attempts.push({ n, errors, tokens: reply.tokens, ms: deps.now() - started });
     if ('shots' in result) return { ok: true, shots: result.shots, attempts };
