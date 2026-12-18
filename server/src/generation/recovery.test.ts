@@ -19,11 +19,12 @@ test('restart: generating becomes an error, queued go back to the pool in queue 
   db.setTakeStatus(running.id, { status: 'generating', startedAt: 250 });
 
   const enqueued: string[] = [];
-  recover(db, { enqueue: (id) => enqueued.push(id) });
+  recover(db, { enqueue: (id) => enqueued.push(id) }, () => 777);
 
   expect(db.getTake(running.id)).toMatchObject({
     status: 'error',
     error: 'Interrupted by server restart',
+    finishedAt: 777,
   });
   expect(enqueued).toEqual([first.id, second.id]);
   db.close();

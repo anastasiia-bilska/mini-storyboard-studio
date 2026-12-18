@@ -20,7 +20,8 @@ export const shotStatus = (takes: Take[], version: number): ShotStatus =>
 
 /** "INT. ROOFTOP RESTAURANT — EVENING" → "Rooftop restaurant"; nothing usable → "Untitled scene · date" (ADR-010). */
 export function sceneTitle(text: string, createdAt: number): string {
-  const first = text.split('\n').find((l) => l.trim()) ?? '';
+  // A line ending in a colon is a transition (`FADE IN:`), never the heading.
+  const first = text.split('\n').find((l) => l.trim() && !l.trim().endsWith(':')) ?? '';
   const heading = first
     .replace(/^\s*(INT\.?\/EXT|INT|EXT|I\/E)\b\.?/, '')
     .split(/\s+[—–-]\s+/)[0]
@@ -33,7 +34,7 @@ export function sceneTitle(text: string, createdAt: number): string {
 export function getSnapshot(db: Db, sceneId: string | null, llmConfigured: boolean): BoardSnapshot {
   const scenes = db.listScenes().map((s) => ({
     id: s.id,
-    title: sceneTitle(s.text, s.createdAt),
+    title: s.title ?? sceneTitle(s.text, s.createdAt),
     shots: s.shots,
     approved: s.approved,
   }));
@@ -99,10 +100,39 @@ export function approve(db: Db, shotId: string, takeId: string): Result {
     if (!shot || !take) return { ok: false, code: 404, message: 'Take not found' };
     if (take.status !== 'done')
       return { ok: false, code: 400, message: 'Only finished takes can be approved' };
-    if (take.shotVersion !== shot.version) {
-      return { ok: false, code: 400, message: 'This take was made before the last edit' };
-    }
+    // A take made before an edit can be approved too: Anya may like the earlier frame more (ADR-031).
     db.setApproval(shotId, takeId);
     return { ok: true };
   });
+}
+
+export function removeApproval(db: Db, shotId: string): Result {
+  if (!db.getShot(shotId)) return { ok: false, code: 404, message: 'Shot not found' };
+  db.setApproval(shotId, null);
+  return { ok: true };
+}
+
+/** New shot order for a scene: renumbers n, keeps ids, takes and approvals (design 16-reorder). */
+export function reorderShots(db: Db, sceneId: string, shotIds: string[]): Result {
+  if (!db.getScene(sceneId)) return { ok: false, code: 404, message: 'Scene not found' };
+  const current = db.listShots(sceneId).map((s) => s.id);
+  const same =
+    shotIds.length === current.length &&
+    new Set(shotIds).size === shotIds.length &&
+    shotIds.every((id) => current.includes(id));
+  if (!same)
+    return {
+      ok: false,
+      code: 400,
+      message: 'The new order must list every shot of the scene once',
+    };
+  db.tx(() => shotIds.forEach((id, i) => db.setShotNumber(id, i + 1)));
+  return { ok: true };
+}
+
+/** Anya's own name for the scene; an empty name brings back the one derived from the text. */
+export function renameScene(db: Db, sceneId: string, title: string): Result {
+  if (!db.getScene(sceneId)) return { ok: false, code: 404, message: 'Scene not found' };
+  db.renameScene(sceneId, title || null);
+  return { ok: true };
 }

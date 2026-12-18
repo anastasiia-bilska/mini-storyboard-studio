@@ -15,10 +15,9 @@ test('one listitem per shot with its number, status and approval mark', () => {
   const rows = screen.getAllByRole('listitem');
   expect(rows).toHaveLength(3);
   expect(within(rows[0]).getByText('Shot 1')).toBeTruthy();
-  expect(within(rows[0]).getByText('Done')).toBeTruthy();
-  expect(within(rows[0]).getByText('Approved')).toBeTruthy();
+  expect(within(rows[0]).getByText(/Approved/)).toBeTruthy();
   expect(within(rows[1]).getByText('Failed')).toBeTruthy();
-  expect(within(rows[1]).queryByText('Approved')).toBeNull();
+  expect(within(rows[1]).queryByText(/Approved/)).toBeNull();
   expect(within(rows[2]).getByText('Not started')).toBeTruthy();
 });
 
@@ -55,7 +54,7 @@ test('every row has a thumbnail slot: the approved image, or a placeholder', () 
   expect(container.querySelectorAll('img')).toHaveLength(1);
 });
 
-test('the row shows the model title, or the first words of the action', () => {
+test('the row shows the model title, or else the whole action (clamped by CSS)', () => {
   render(
     <ShotList
       shots={[
@@ -68,7 +67,7 @@ test('the row shows the model title, or the first words of the action', () => {
   );
   const rows = screen.getAllByRole('listitem');
   expect(within(rows[0]).getByText('Maya waits')).toBeTruthy();
-  expect(within(rows[1]).getByText('Claire arrives out of')).toBeTruthy();
+  expect(within(rows[1]).getByText('Claire arrives out of breath, sits')).toBeTruthy();
   expect(within(rows[1]).getByText('Shot 2')).toBeTruthy();
 });
 
@@ -78,4 +77,30 @@ test('a row with a local draft says so', () => {
   const rows = screen.getAllByRole('listitem');
   expect(within(rows[1]).getByText('Unsaved draft')).toBeTruthy();
   expect(within(rows[0]).queryByText('Unsaved draft')).toBeNull();
+});
+
+test('To review hides approved shots; the footer counts both', () => {
+  render(
+    <ShotList
+      shots={[makeShot({ id: 'a', n: 1, approvedTakeId: 't' }), makeShot({ id: 'b', n: 2 })]}
+      selectedId={undefined}
+      onSelect={vi.fn()}
+    />,
+  );
+  expect(screen.getByText('1 approved · 1 to review')).toBeTruthy();
+  fireEvent.click(screen.getByRole('tab', { name: 'To review' }));
+  expect(screen.queryByRole('button', { name: 'Open shot 1' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Open shot 2' })).toBeTruthy();
+});
+
+test('in reorder mode, Move down saves the new order of all shot ids', async () => {
+  const onReorder = vi.fn().mockResolvedValue(undefined);
+  render(<ShotList shots={shots} selectedId="a" onSelect={vi.fn()} onReorder={onReorder} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Reorder shots' }));
+  expect(screen.getByText('Drag a shot or use the move buttons')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Move shot 1 down' }));
+  expect(onReorder).toHaveBeenCalledWith(['b', 'a', 'c']);
+  expect(
+    (screen.getByRole('button', { name: 'Move shot 1 up' }) as HTMLButtonElement).disabled,
+  ).toBe(true);
 });

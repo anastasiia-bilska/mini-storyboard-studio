@@ -120,6 +120,48 @@ describe('splitScene', () => {
       expect(await run(llm, [], SCENE)).toMatchObject({ ok: true, dialogueCheck: 'ok' });
     });
 
+    test('two speakers on consecutive lines are both checked and a faithful answer passes', async () => {
+      const { llm } = fakeLlm([
+        reply([
+          { ...SHOT, line: { speaker: 'claire', text: 'Sit.' } },
+          { ...SHOT, n: 2, characters: ['maya'], line: { speaker: 'maya', text: 'No.' } },
+        ]),
+      ]);
+      expect(await run(llm, [], 'CLAIRE: Sit.\nMAYA: No.')).toMatchObject({
+        ok: true,
+        dialogueCheck: 'ok',
+      });
+    });
+
+    test('a character speaking in a format the parser cannot read: split without the check, with its own reason', async () => {
+      const { llm } = fakeLlm([reply([{ ...SHOT, line: { speaker: 'claire', text: 'Sit.' } }])]);
+      expect(await run(llm, [], 'CLAIRE: Sit.\n\nMaya: Hi.')).toMatchObject({
+        ok: true,
+        dialogueCheck: 'unreadable',
+      });
+    });
+
+    test('a speaker who is not a character: split without the check, with its own reason (ADR-028)', async () => {
+      const { llm, calls } = fakeLlm([
+        reply([{ ...SHOT, line: { speaker: 'claire', text: 'Sit.' } }]),
+      ]);
+      expect(await run(llm, [], 'CLAIRE: Sit.\n\nJOHN: Hi.')).toMatchObject({
+        ok: true,
+        dialogueCheck: 'unknown_speaker',
+      });
+      expect(calls).toHaveLength(1);
+    });
+
+    test('a stray label such as "Time: 8pm" does not switch the check off', async () => {
+      const { llm, calls } = fakeLlm([
+        reply([{ ...SHOT, line: { speaker: 'claire', text: 'Sit.' } }]),
+        reply([{ ...SHOT, line: { speaker: 'claire', text: 'Sit down now.' } }]),
+      ]);
+      const result = await run(llm, [], 'CLAIRE: Sit down now.\n\nTime: 8pm. Rain.');
+      expect(result).toMatchObject({ ok: true, dialogueCheck: 'ok' });
+      expect(calls).toHaveLength(2);
+    });
+
     test('a shortened line goes back to the model with the first difference, then succeeds', async () => {
       const { llm, calls } = fakeLlm([SHORTENED, VALID]);
       const result = await run(llm, [], SCENE);

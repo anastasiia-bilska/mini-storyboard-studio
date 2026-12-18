@@ -2,7 +2,9 @@ import type { LlmShot } from './schema';
 
 export type Issue = { shot: number | null; field: string; message: string };
 
-export const countWords = (text: string): number => text.split(/\s+/).filter(Boolean).length;
+// Split on spaces (weren't, well-known = one word); a token with no letter or digit (—, ...) is not a word.
+export const countWords = (text: string): number =>
+  text.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
 
 export const maxWords = (duration: number): number => Math.floor(duration * 2.5);
 
@@ -53,5 +55,8 @@ export function validateShotEdit(
   edit: { action: string; line: LlmShot['line'] },
   shot: { duration: number; characters: string[] },
 ): Issue[] {
+  // The schema also rejects an empty line, but with a message meant for the model, not for Anya.
+  if (edit.line && !edit.line.text.trim())
+    return [{ shot: null, field: 'line.text', message: 'Line is empty' }];
   return lineIssues(edit.line, shot.duration, shot.characters, null);
 }

@@ -57,22 +57,29 @@ async function splitScene(a: ReturnType<typeof app>) {
 }
 
 describe('scenes', () => {
-  test('a speaker missing from the database is a 400 before any LLM call', async () => {
-    let calls = 0;
-    const counting: LlmClient = async (...args) => {
-      calls++;
-      return llm(...args);
-    };
-    const a = buildApp({ db, llm: counting, generation: { enqueue: () => {} } });
+  test('a speaker missing from the database does not block the split: the check is skipped with that reason (ADR-028)', async () => {
+    const a = app();
+    for (const text of ['JOHN: Hello there.', 'LATER THAT NIGHT: the table is empty.']) {
+      const res = await a.inject({ method: 'POST', url: '/api/scenes', payload: { text } });
+      expect(res.statusCode).toBe(202);
+      expect((await settled(a)).scene?.split).toMatchObject({
+        status: 'done',
+        dialogueCheck: 'unknown_speaker',
+      });
+    }
+  });
+
+  test('captions, headings and transitions with a colon are not unknown speakers', async () => {
+    const a = app();
     const res = await a.inject({
       method: 'POST',
       url: '/api/scenes',
-      payload: { text: 'JOHN: Hello there.' },
+      payload: {
+        text: 'SUPER: THREE DAYS LATER\n\nINT. ROOFTOP: EVENING\n\nCUT TO:\nINT. KITCHEN',
+      },
     });
-    expect(res.statusCode).toBe(400);
-    expect(res.json().message).toBe('Unknown speaker "john": the character list has maya, claire');
-    expect(calls).toBe(0);
-    expect((await board(a)).scene).toBeNull();
+    expect(res.statusCode).toBe(202);
+    await settled(a);
   });
 
   test('the assignment scene is split with the dialogue check passed', async () => {
@@ -186,6 +193,28 @@ describe('scenes', () => {
     expect(res.statusCode).toBe(400);
   });
 
+  test('a repeated ?scene= is a 400, not a 500 with SQLite internals', async () => {
+    const res = await app().inject({ url: '/api/board?scene=a&scene=b' });
+    expect(res.statusCode).toBe(400);
+    expect(res.body).not.toMatch(/named parameter|SQLITE/i);
+  });
+
+  test('an unexpected route error is a 500 with a generic message; details go to the log', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const a = app();
+      vi.spyOn(db, 'listScenes').mockImplementation(() => {
+        throw new Error('SQLITE_CORRUPT: internal detail');
+      });
+      const res = await a.inject({ url: '/api/board' });
+      expect(res.statusCode).toBe(500);
+      expect(res.json()).toEqual({ message: 'Something went wrong on the server' });
+      expect(log).toHaveBeenCalled();
+    } finally {
+      log.mockRestore();
+    }
+  });
+
   test('an unexpected error keeps the attempts made, logs, and shows no internals', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     answers = [INVALID, new Error('SQLITE_BUSY: database is locked')];
@@ -200,6 +229,18 @@ describe('scenes', () => {
     } finally {
       log.mockRestore();
     }
+  });
+
+  test('splitting again: an unknown scene is a 404, a scene that did not fail is a 409', async () => {
+    const a = app();
+    const missing = await a.inject({ method: 'POST', url: '/api/scenes/nope/split' });
+    expect(missing.statusCode).toBe(404);
+    const { sceneId } = await a
+      .inject({ method: 'POST', url: '/api/scenes', payload: { text: EXAMPLE_SCENE } })
+      .then((r) => r.json());
+    await vi.waitFor(async () => expect((await board(a)).scene?.split.status).toBe('done'));
+    const done = await a.inject({ method: 'POST', url: `/api/scenes/${sceneId}/split` });
+    expect(done.statusCode).toBe(409);
   });
 
   test('a failed split can be tried again', async () => {
@@ -229,6 +270,17 @@ describe('generation and edits', () => {
     expect((await gen('all')).json()).toEqual({ enqueued: 0 });
     expect(enqueued).toHaveLength(9);
     expect((await board(a)).counts.queued).toBe(9);
+  });
+
+  test('the same shot twice in one request, or an unknown id, queues one take', async () => {
+    const a = app();
+    const [shot] = (await splitScene(a)).shots;
+    const res = await a.inject({
+      method: 'POST',
+      url: '/api/generate',
+      payload: { shotIds: [shot.id, shot.id, 'nope'], mode: 'one' },
+    });
+    expect(res.json()).toEqual({ enqueued: 1 });
   });
 
   test('after an edit, Generate all queues the shot again', async () => {
@@ -298,9 +350,10 @@ describe('generation and edits', () => {
       payload: { baseVersion: 1, action: shot.action, line: { ...shot.line, text: '   ' } },
     });
     expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({ message: 'Line is empty' });
   });
 
-  test('approving a take made before the last edit is a 400', async () => {
+  test('a take made before the last edit can be approved; Generate all then skips the shot', async () => {
     const a = app();
     const [shot] = (await splitScene(a)).shots;
     await a.inject({
@@ -320,7 +373,77 @@ describe('generation and edits', () => {
       url: `/api/shots/${shot.id}/approve`,
       payload: { takeId: enqueued[0] },
     });
-    expect(res.statusCode).toBe(400);
+    expect(res.statusCode).toBe(200);
+    await a.inject({
+      method: 'POST',
+      url: '/api/generate',
+      payload: { shotIds: [shot.id], mode: 'all' },
+    });
+    expect(enqueued).toHaveLength(1);
+  });
+
+  test('absurdly long edits and shot lists are a 400', async () => {
+    const a = app();
+    const shot = (await splitScene(a)).shots.find((s) => s.line)!;
+    const patch = (payload: object) =>
+      a
+        .inject({ method: 'PATCH', url: `/api/shots/${shot.id}`, payload })
+        .then((r) => r.statusCode);
+    expect(await patch({ baseVersion: 1, action: 'x'.repeat(2_001), line: null })).toBe(400);
+    expect(
+      await patch({
+        baseVersion: 1,
+        action: 'ok',
+        line: { speaker: 'claire', text: 'x'.repeat(501) },
+      }),
+    ).toBe(400);
+    const gen = await a.inject({
+      method: 'POST',
+      url: '/api/generate',
+      payload: { shotIds: Array.from({ length: 101 }, (_, i) => `s${i}`), mode: 'all' },
+    });
+    expect(gen.statusCode).toBe(400);
+  });
+
+  test('an unknown shot or take is a 404, not a 400', async () => {
+    const a = app();
+    const [shot] = (await splitScene(a)).shots;
+    const call = (method: 'PATCH' | 'POST' | 'DELETE', url: string, payload?: object) =>
+      a.inject({ method, url, payload }).then((r) => [r.statusCode, r.json().message]);
+    const edit = { baseVersion: 1, action: 'x', line: null };
+    expect(await call('PATCH', '/api/shots/nope', edit)).toEqual([404, 'Shot not found']);
+    expect(await call('POST', '/api/shots/nope/approve', { takeId: 't' })).toEqual([
+      404,
+      'Take not found',
+    ]);
+    expect(await call('POST', `/api/shots/${shot.id}/approve`, { takeId: 'nope' })).toEqual([
+      404,
+      'Take not found',
+    ]);
+    expect(await call('DELETE', '/api/shots/nope/approve')).toEqual([404, 'Shot not found']);
+  });
+
+  test('DELETE /api/shots/:id/approve removes the approval', async () => {
+    const a = app();
+    const [shot] = (await splitScene(a)).shots;
+    await a.inject({
+      method: 'POST',
+      url: '/api/generate',
+      payload: { shotIds: [shot.id], mode: 'one' },
+    });
+    db.setTakeStatus(enqueued[0], { status: 'done', imageUrl: 'https://img', finishedAt: 1 });
+    await a.inject({
+      method: 'POST',
+      url: `/api/shots/${shot.id}/approve`,
+      payload: { takeId: enqueued[0] },
+    });
+    expect((await board(a)).progress.approved).toBe(1);
+
+    const res = await a.inject({ method: 'DELETE', url: `/api/shots/${shot.id}/approve` });
+    expect(res.statusCode).toBe(200);
+    const after = await board(a);
+    expect(after.progress.approved).toBe(0);
+    expect(after.shots[0].approvedTakeId).toBeNull();
   });
 
   test('a restart on the same file serves the same shots, takes and approvals', async () => {
@@ -343,5 +466,54 @@ describe('generation and edits', () => {
     db.close();
     db = openDb(path);
     expect(await board(app())).toEqual(before);
+  });
+});
+
+describe('shot order', () => {
+  test('PUT /api/scenes/:id/order renumbers shots and keeps their ids', async () => {
+    const a = app();
+    const before = await splitScene(a);
+    const ids = before.shots.map((s) => s.id);
+    const reversed = [...ids].reverse();
+    const res = await a.inject({
+      method: 'PUT',
+      url: `/api/scenes/${before.scene!.id}/order`,
+      payload: { shotIds: reversed },
+    });
+    expect(res.statusCode).toBe(200);
+    const after = await board(a);
+    expect(after.shots.map((s) => s.id)).toEqual(reversed);
+    expect(after.shots.map((s) => s.n)).toEqual(ids.map((_, i) => i + 1));
+  });
+
+  test('an order that drops or repeats a shot is a 400; an unknown scene is a 404', async () => {
+    const a = app();
+    const b = await splitScene(a);
+    const ids = b.shots.map((s) => s.id);
+    const put = (scene: string, shotIds: string[]) =>
+      a.inject({ method: 'PUT', url: `/api/scenes/${scene}/order`, payload: { shotIds } });
+    expect((await put(b.scene!.id, ids.slice(1))).statusCode).toBe(400);
+    expect((await put(b.scene!.id, [ids[0], ...ids.slice(0, -1)])).statusCode).toBe(400);
+    expect((await put('nope', ids)).statusCode).toBe(404);
+  });
+});
+
+describe('scene name', () => {
+  test('PATCH /api/scenes/:id renames the scene; an empty name brings back the derived one', async () => {
+    const a = app();
+    const b = await splitScene(a);
+    const id = b.scene!.id;
+    const derived = b.scenes[0].title;
+    const rename = (title: string) =>
+      a.inject({ method: 'PATCH', url: `/api/scenes/${id}`, payload: { title } });
+    expect((await rename('  Rooftop dinner ')).statusCode).toBe(200);
+    expect((await board(a)).scenes[0].title).toBe('Rooftop dinner');
+    expect((await rename('')).statusCode).toBe(200);
+    expect((await board(a)).scenes[0].title).toBe(derived);
+    expect((await rename('x'.repeat(81))).statusCode).toBe(400);
+    expect(
+      (await a.inject({ method: 'PATCH', url: '/api/scenes/nope', payload: { title: 'A' } }))
+        .statusCode,
+    ).toBe(404);
   });
 });

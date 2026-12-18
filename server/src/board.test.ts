@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import type { LlmShot } from '@studio/shared';
-import { approve, editShot, getSnapshot } from './board';
+import { approve, editShot, getSnapshot, removeApproval } from './board';
 import { openDb, type Db } from './db';
 
 const SHOT: LlmShot = {
@@ -36,6 +36,16 @@ const doneTake = (version = 1) => {
 };
 const edit = (over = {}) => ({ baseVersion: 1, action: SHOT.action, line: SHOT.line, ...over });
 const view = () => getSnapshot(db, sceneId, true).shots[0];
+
+describe('database', () => {
+  test('a shot of an unknown scene is refused (foreign keys are enforced)', () => {
+    expect(() =>
+      db.insertShots('no-such-scene', [
+        { n: 1, duration: 3, characters: [], extras: [], action: 'a', line: null },
+      ]),
+    ).toThrow();
+  });
+});
 
 describe('editShot', () => {
   test('is refused while the shot has a queued take; shot unchanged', () => {
@@ -119,10 +129,14 @@ describe('db.tx', () => {
 });
 
 describe('approve', () => {
-  test('rejects a take made before the last edit', () => {
+  test('approves a take made before the last edit; the take keeps its own text', () => {
     const old = doneTake();
+    const before = db.getShot(shotId)!.action;
     editShot(db, shotId, edit({ action: 'Claire stands' }));
-    expect(approve(db, shotId, old.id)).toMatchObject({ ok: false, code: 400 });
+    expect(approve(db, shotId, old.id)).toEqual({ ok: true });
+    const kept = db.listTakes(shotId).find((t) => t.id === old.id)!;
+    expect(kept.shotText?.action).toBe(before);
+    expect(db.getShot(shotId)!.approvedTakeId).toBe(old.id);
   });
 
   test('rejects a failed take', () => {
@@ -135,6 +149,18 @@ describe('approve', () => {
     const take = doneTake();
     expect(approve(db, shotId, take.id)).toEqual({ ok: true });
     expect(getSnapshot(db, sceneId, true).progress).toEqual({ approved: 1, total: 2 });
+  });
+
+  test('removing the approval frees the shot and takes one off the progress', () => {
+    approve(db, shotId, doneTake().id);
+    expect(removeApproval(db, shotId)).toEqual({ ok: true });
+    expect(view().approvedTakeId).toBeNull();
+    expect(getSnapshot(db, sceneId, true).progress).toEqual({ approved: 0, total: 2 });
+  });
+
+  test('removing an approval that is not there is fine; an unknown shot is a 404', () => {
+    expect(removeApproval(db, shotId)).toEqual({ ok: true });
+    expect(removeApproval(db, 'nope')).toMatchObject({ ok: false, code: 404 });
   });
 
   test('approving another take replaces the previous one', () => {
@@ -189,6 +215,11 @@ describe('scene list (ADR-010)', () => {
     db.createScene('INT. ROOFTOP RESTAURANT — EVENING\n\nMAYA waits.', 2000);
     db.createScene('EXT. HARBOUR - DAWN', 3000);
     expect(titles(db)).toEqual(['Harbour', 'Rooftop restaurant', 'Scene text']);
+  });
+
+  test('a leading transition such as FADE IN: is not the title', () => {
+    db.createScene('FADE IN:\n\nINT. ROOFTOP RESTAURANT — EVENING\n\nMAYA waits.', 2000);
+    expect(titles(db)).toEqual(['Rooftop restaurant', 'Scene text']);
   });
 
   test('a scene without a usable first line is Untitled with its date', () => {

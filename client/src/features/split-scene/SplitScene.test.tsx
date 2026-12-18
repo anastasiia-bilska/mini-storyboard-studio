@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { EXAMPLE_SCENE, type BoardSnapshot } from '@studio/shared';
 import { ApiError, createScene, resplitScene } from '../../shared/api';
@@ -112,6 +112,16 @@ describe('SplitScene', () => {
     expect(createSceneMock).not.toHaveBeenCalled();
   });
 
+  test('Try again re-splits when only surrounding whitespace was added (the server stores trimmed text)', async () => {
+    resplitSceneMock.mockResolvedValue({});
+    const { refresh } = setup(failedBoard());
+    fireEvent.change(field(), { target: { value: 'EXT. ROOFTOP\n' } });
+    fireEvent.click(button('Try again'));
+    await vi.waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(resplitSceneMock).toHaveBeenCalledWith('s1');
+    expect(createSceneMock).not.toHaveBeenCalled();
+  });
+
   test('Try again with edited text creates a new scene instead', async () => {
     createSceneMock.mockResolvedValue({ sceneId: 's2' });
     const { onSceneCreated } = setup(failedBoard());
@@ -144,5 +154,25 @@ describe('SplitScene draft (ADR-004)', () => {
     createSceneMock.mockResolvedValueOnce({ sceneId: 'n1' });
     fireEvent.click(button('Split into shots'));
     await vi.waitFor(() => expect(localStorage.getItem('draft:new-scene')).toBeNull());
+  });
+
+  test('the New scene draft does not show under another scene', () => {
+    localStorage.setItem('draft:new-scene', 'INT. KITCHEN');
+    setup(failedBoard());
+    expect(field().value).toBe('EXT. ROOFTOP');
+  });
+
+  test('an edit of a failed scene is kept for that scene only', () => {
+    const first = render(
+      <SplitScene board={failedBoard()} onSceneCreated={vi.fn()} refresh={vi.fn()} />,
+    );
+    fireEvent.change(field(), { target: { value: 'EXT. ROOFTOP, FIXED' } });
+    first.unmount();
+
+    setup(failedBoard());
+    expect(field().value).toBe('EXT. ROOFTOP, FIXED');
+    cleanup();
+    setup(board());
+    expect(field().value).toBe('');
   });
 });

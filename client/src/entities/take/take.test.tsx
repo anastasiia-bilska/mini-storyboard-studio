@@ -34,7 +34,7 @@ describe('TakeStrip', () => {
   test('numbers the takes, marks old versions and reports the clicked take', () => {
     const onSelect = vi.fn();
     render(<TakeStrip takes={takes} selectedId="b" onSelect={onSelect} />);
-    expect(screen.getByText('Before edit')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /before edit/ })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Take 1/ }));
     expect(onSelect).toHaveBeenCalledWith('a');
     expect(screen.getByRole('button', { name: /Take 2/ }).getAttribute('aria-pressed')).toBe(
@@ -75,4 +75,14 @@ describe('TakeThumb', () => {
     expect(slot.getAttribute('data-status')).toBe('error');
     expect(slot.textContent).toBe('');
   });
+});
+
+test('the approved take carries a check and says so in its name', () => {
+  const takes = [makeTake({ id: 'a' }), makeTake({ id: 'b' })].map((t) => ({
+    ...t,
+    beforeEdit: false,
+  }));
+  render(<TakeStrip takes={takes} selectedId="b" approvedId="a" onSelect={() => {}} />);
+  expect(screen.getByRole('button', { name: 'Take 1 · approved' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Take 2' })).toBeTruthy();
 });

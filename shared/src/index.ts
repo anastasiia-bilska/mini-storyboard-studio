@@ -4,3 +4,4 @@ export * from './schema';
 export * from './types';
 export * from './format';
 export * from './dialogue';
+export * from './prompt';

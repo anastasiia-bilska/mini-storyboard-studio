@@ -10,6 +10,7 @@ import {
   ListItemButton,
   ListItemText,
 } from '@mui/material';
+import { Hint } from '../../shared/ui';
 import type { BoardSnapshot } from '@studio/shared';
 
 type Props = {
@@ -31,9 +32,9 @@ export function SceneSwitcher({ scenes, currentId, onOpen, onNew }: Props) {
   };
   return (
     <>
-      <Button variant="outlined" onClick={() => setOpen(true)}>
-        Scenes
-      </Button>
+      <Hint title="Open another scene or start a new one">
+        <Button onClick={() => setOpen(true)}>Scenes</Button>
+      </Hint>
       <Dialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="xs">
         <DialogTitle>Scenes</DialogTitle>
         <DialogContent dividers sx={{ p: 0 }}>
@@ -52,8 +53,12 @@ export function SceneSwitcher({ scenes, currentId, onOpen, onNew }: Props) {
           </List>
         </DialogContent>
         <DialogActions>
-          <Button onClick={pick(onNew)}>New scene</Button>
-          <Button onClick={() => setOpen(false)}>Close</Button>
+          <Hint title="Paste a new scene and split it into shots">
+            <Button onClick={pick(onNew)}>New scene</Button>
+          </Hint>
+          <Hint title="Close the list">
+            <Button onClick={() => setOpen(false)}>Close</Button>
+          </Hint>
         </DialogActions>
       </Dialog>
     </>

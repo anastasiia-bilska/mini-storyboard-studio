@@ -1,6 +1,8 @@
 import type { Attempt } from './types';
 
 export const STALE_DRAFT_MESSAGE = 'Shot changed since this draft';
+// A split's failure after every attempt was rejected; the board shows the attempts for it.
+export const VALIDATION_FAILED = 'Validation failed';
 
 export const MAX_SPLIT_ATTEMPTS = 3; // first call + 2 corrections (ADR-014)
 

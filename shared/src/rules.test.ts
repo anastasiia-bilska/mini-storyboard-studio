@@ -19,6 +19,12 @@ describe('countWords / maxWords', () => {
     expect(countWords("You weren't supposed")).toBe(3);
   });
 
+  test('a dash or other punctuation standing alone is not a word; a hyphenated word is one', () => {
+    expect(countWords('Wait — what — no — stop')).toBe(4);
+    expect(countWords('Wait - what ... no!')).toBe(3);
+    expect(countWords('A well-known place')).toBe(3);
+  });
+
   test('word budget is floor(duration × 2.5)', () => {
     expect(maxWords(6)).toBe(15);
     expect(maxWords(2)).toBe(5);
@@ -80,6 +86,13 @@ describe('validateShotEdit', () => {
     const edit = { action: 'Claire waits', line: { speaker: 'claire', text: words(18) } };
     expect(validateShotEdit(edit, target)).toEqual([
       { shot: null, field: 'line.text', message: '18 words; maximum 15' },
+    ]);
+  });
+
+  test('an empty or blank line is explained, not left to the schema', () => {
+    const edit = { action: 'Claire waits', line: { speaker: 'claire', text: '   ' } };
+    expect(validateShotEdit(edit, target)).toEqual([
+      { shot: null, field: 'line.text', message: 'Line is empty' },
     ]);
   });
 

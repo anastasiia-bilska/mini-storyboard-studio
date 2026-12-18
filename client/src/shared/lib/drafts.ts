@@ -46,15 +46,22 @@ export function clearDraft(key: string) {
   emit();
 }
 
-export const readSceneDraft = () => read(NEW_SCENE_KEY);
-export const writeSceneDraft = (text: string) => write(NEW_SCENE_KEY, text);
+// One draft per scene form: `draft:new-scene` for the empty form, `draft:scene:<id>` for the text
+// of a failed scene being corrected, so a draft never shows under another scene.
+export const sceneDraftKey = (sceneId: string | undefined) =>
+  sceneId ? `draft:scene:${sceneId}` : NEW_SCENE_KEY;
+export const readSceneDraft = (key: string) => read(key);
+export const writeSceneDraft = (key: string, text: string) => write(key, text);
 
 export function readShotDraft(shotId: string): ShotDraft | null {
   const raw = read(SHOT_PREFIX + shotId);
   if (raw === null) return null;
   try {
     const d = JSON.parse(raw);
-    return Number.isInteger(d?.baseVersion) && typeof d.action === 'string' ? d : null;
+    const line = d?.line;
+    const lineOk =
+      line === null || (typeof line?.speaker === 'string' && typeof line.text === 'string');
+    return Number.isInteger(d?.baseVersion) && typeof d.action === 'string' && lineOk ? d : null;
   } catch {
     return null;
   }

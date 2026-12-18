@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Alert, Box, Button, Stack, TextField } from '@mui/material';
+import { Alert, Button, Stack, TextField } from '@mui/material';
 import { EXAMPLE_SCENE, type BoardSnapshot } from '@studio/shared';
 import { createScene, resplitScene } from '../../shared/api';
-import { clearDraft, NEW_SCENE_KEY, readSceneDraft, writeSceneDraft } from '../../shared/lib';
+import { clearDraft, readSceneDraft, sceneDraftKey, writeSceneDraft } from '../../shared/lib';
+import { Hint } from '../../shared/ui';
 import { SplitStatus } from './SplitStatus';
 
 type Props = {
@@ -13,11 +14,12 @@ type Props = {
 
 export function SplitScene({ board, onSceneCreated, refresh }: Props) {
   const { scene, llmConfigured } = board;
+  const draftKey = sceneDraftKey(scene?.id);
   const failed = scene?.split.status === 'failed';
   const running = scene?.split.status === 'running';
 
   // null = the user has not typed yet: show the stored text of the current scene.
-  const [typed, setTyped] = useState<string | null>(() => readSceneDraft());
+  const [typed, setTyped] = useState<string | null>(() => readSceneDraft(draftKey));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const text = typed ?? scene?.text ?? '';
@@ -25,21 +27,22 @@ export function SplitScene({ board, onSceneCreated, refresh }: Props) {
   // The draft exists only while the text differs from what the server already has (ADR-004).
   function edit(value: string) {
     setTyped(value);
-    if (value === (scene?.text ?? '')) clearDraft(NEW_SCENE_KEY);
-    else writeSceneDraft(value);
+    if (value === (scene?.text ?? '')) clearDraft(draftKey);
+    else writeSceneDraft(draftKey, value);
   }
 
   async function submit() {
     setBusy(true);
     setError(null);
     try {
-      if (failed && text === scene.text) {
+      // The server stores the text trimmed, so compare trimmed (otherwise a trailing newline makes an orphan scene).
+      if (failed && text.trim() === scene.text) {
         await resplitScene(scene.id);
-        clearDraft(NEW_SCENE_KEY);
+        clearDraft(draftKey);
         await refresh();
       } else {
         const { sceneId } = await createScene(text);
-        clearDraft(NEW_SCENE_KEY);
+        clearDraft(draftKey);
         onSceneCreated(sceneId);
       }
     } catch (e) {
@@ -51,10 +54,6 @@ export function SplitScene({ board, onSceneCreated, refresh }: Props) {
 
   return (
     <Stack spacing={2}>
-      {/* Reserved height so the form does not jump when the status appears. */}
-      <Box sx={{ minHeight: 56 }}>
-        <SplitStatus scene={scene} llmConfigured={llmConfigured} />
-      </Box>
       <Stack spacing={2} sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 1 }}>
         <TextField
           id="scene-text"
@@ -68,18 +67,33 @@ export function SplitScene({ board, onSceneCreated, refresh }: Props) {
         />
         {error && <Alert severity="error">{error}</Alert>}
         <Stack direction="row" spacing={1}>
-          <Button
-            variant="contained"
-            disabled={!llmConfigured || running || busy || text.trim() === ''}
-            onClick={submit}
+          <Hint
+            title={
+              !llmConfigured
+                ? 'Set the LLM API key on the server first'
+                : text.trim() === ''
+                  ? 'Paste a scene first'
+                  : 'Ask the AI to split the scene into shots'
+            }
           >
-            {failed ? 'Try again' : 'Split into shots'}
-          </Button>
-          <Button disabled={running} onClick={() => edit(EXAMPLE_SCENE)}>
-            Use example
-          </Button>
+            <Button
+              variant="contained"
+              loading={busy || running}
+              disabled={!llmConfigured || running || busy || text.trim() === ''}
+              onClick={submit}
+            >
+              {failed ? 'Try again' : 'Split into shots'}
+            </Button>
+          </Hint>
+          <Hint title="Fill in a sample scene">
+            <Button disabled={running} onClick={() => edit(EXAMPLE_SCENE)}>
+              Use example
+            </Button>
+          </Hint>
         </Stack>
       </Stack>
+      {/* Below the form, so the form does not jump when the status appears. */}
+      <SplitStatus scene={scene} llmConfigured={llmConfigured} />
     </Stack>
   );
 }
