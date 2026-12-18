@@ -74,7 +74,11 @@ export function openDb(path: string) {
   );
   for (const c of CHARACTERS) seed.run(c.id, c.name, c.look, c.outfit);
 
+  // Not re-entrant on purpose: a nested call would silently join the outer transaction.
+  let open = false;
   const tx = <T>(fn: () => T): T => {
+    if (open) throw new Error('Nested transaction');
+    open = true;
     sql.exec('BEGIN');
     try {
       const result = fn();
@@ -83,6 +87,8 @@ export function openDb(path: string) {
     } catch (err) {
       sql.exec('ROLLBACK');
       throw err;
+    } finally {
+      open = false;
     }
   };
 
@@ -142,19 +148,18 @@ export function openDb(path: string) {
         'INSERT INTO shots (id, scene_id, n, duration, characters, extras, action, line) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
       );
       // Numbered by position: the model's `n` can repeat or skip.
-      tx(() => {
-        shots.forEach((s, i) => {
-          insert.run(
-            randomUUID(),
-            sceneId,
-            i + 1,
-            s.duration,
-            JSON.stringify(s.characters),
-            JSON.stringify(s.extras),
-            s.action,
-            s.line === null ? null : JSON.stringify(s.line),
-          );
-        });
+      // No transaction of its own: the caller wraps it in tx() together with the split status.
+      shots.forEach((s, i) => {
+        insert.run(
+          randomUUID(),
+          sceneId,
+          i + 1,
+          s.duration,
+          JSON.stringify(s.characters),
+          JSON.stringify(s.extras),
+          s.action,
+          s.line === null ? null : JSON.stringify(s.line),
+        );
       });
     },
 

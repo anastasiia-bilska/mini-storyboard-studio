@@ -93,6 +93,31 @@ describe('editShot', () => {
   });
 });
 
+describe('not found', () => {
+  test('editing or approving an unknown shot or take is a 404', () => {
+    expect(editShot(db, 'nope', edit())).toMatchObject({ ok: false, code: 404 });
+    expect(approve(db, 'nope', 'nope')).toMatchObject({ ok: false, code: 404 });
+    expect(approve(db, shotId, 'nope')).toMatchObject({ ok: false, code: 404 });
+  });
+});
+
+describe('db.tx', () => {
+  test('a nested transaction is refused instead of silently joining the outer one', () => {
+    expect(() => db.tx(() => db.tx(() => 1))).toThrow('Nested transaction');
+  });
+
+  test('a failed transaction leaves nothing behind', () => {
+    const other = db.createScene('other', 1000);
+    expect(() =>
+      db.tx(() => {
+        db.insertShots(other, [SHOT]);
+        throw new Error('boom');
+      }),
+    ).toThrow('boom');
+    expect(db.listShots(other)).toEqual([]);
+  });
+});
+
 describe('approve', () => {
   test('rejects a take made before the last edit', () => {
     const old = doneTake();

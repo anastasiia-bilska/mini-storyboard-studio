@@ -7,9 +7,11 @@ import {
 } from '@studio/shared';
 import type { Db } from './db';
 
-export type Result = { ok: true } | { ok: false; code: 409 | 400; message: string };
+export type Result = { ok: true } | { ok: false; code: 409 | 404 | 400; message: string };
 
-const ACTIVE = new Set(['queued', 'generating']);
+/** A queued or generating take: the shot is busy (no edits, no second take). */
+export const hasActiveTake = (takes: Take[]): boolean =>
+  takes.some((t) => t.status === 'queued' || t.status === 'generating');
 
 /** Status of the latest take of the current version, or not_started (ADR-016, ADR-027). */
 export const shotStatus = (takes: Take[], version: number): ShotStatus =>
@@ -57,8 +59,8 @@ export function editShot(
   // Checks and write in one transaction (ADR-003): the UI lock is only a hint.
   return db.tx(() => {
     const shot = db.getShot(shotId);
-    if (!shot) return { ok: false, code: 400, message: 'Shot not found' };
-    if (db.listTakes(shotId).some((t) => ACTIVE.has(t.status))) {
+    if (!shot) return { ok: false, code: 404, message: 'Shot not found' };
+    if (hasActiveTake(db.listTakes(shotId))) {
       return { ok: false, code: 409, message: 'Editing is available after generation finishes' };
     }
     if (input.baseVersion !== shot.version)
@@ -80,7 +82,7 @@ export function approve(db: Db, shotId: string, takeId: string): Result {
   return db.tx(() => {
     const shot = db.getShot(shotId);
     const take = db.listTakes(shotId).find((t) => t.id === takeId);
-    if (!shot || !take) return { ok: false, code: 400, message: 'Take not found' };
+    if (!shot || !take) return { ok: false, code: 404, message: 'Take not found' };
     if (take.status !== 'done')
       return { ok: false, code: 400, message: 'Only finished takes can be approved' };
     if (take.shotVersion !== shot.version) {
