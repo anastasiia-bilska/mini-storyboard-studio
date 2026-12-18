@@ -13,12 +13,15 @@ export function useBoard(sceneId: string | null) {
   const refresh = useCallback(async () => {
     const id = ++issued.current;
     let next: BoardSnapshot;
+
     try {
       next = await getBoard(sceneId);
     } catch {
       if (id > applied.current) setOffline(true);
+
       return;
     }
+
     // Drop answers that arrive after a newer one was already shown.
     if (id < applied.current) return;
     applied.current = id;
@@ -29,6 +32,7 @@ export function useBoard(sceneId: string | null) {
   useEffect(() => {
     void refresh();
     const timer = setInterval(() => void refresh(), POLL_MS);
+
     return () => clearInterval(timer);
   }, [refresh]);
 

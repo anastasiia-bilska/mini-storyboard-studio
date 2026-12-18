@@ -14,7 +14,9 @@ import {
 export function ShotStatusIcon({ shot, inherit }: { shot: ShotView; inherit?: boolean }) {
   const props = (color: SvgIconProps['color']) =>
     ({ fontSize: 'small', 'aria-hidden': true, color: inherit ? 'inherit' : color }) as const;
+
   if (shot.approvedTakeId) return <DoneIcon {...props('success')} />;
+
   switch (shot.status) {
     case 'done':
       // Ready but not approved yet: waiting for Anya's review.

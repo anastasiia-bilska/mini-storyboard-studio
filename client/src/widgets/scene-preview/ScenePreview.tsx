@@ -40,6 +40,7 @@ type Props = {
 // text; null = nothing to show yet.
 const previewTake = (shot: ShotView) => {
   const ready = shot.takes.filter((take) => take.status === 'done' && take.imageUrl);
+
   return (
     ready.find((take) => take.id === shot.approvedTakeId) ??
     ready.filter((take) => !take.beforeEdit).at(-1) ??
@@ -56,7 +57,9 @@ export function ScenePreview({ shots, sceneTitle, startShotId, onOpenShot, onClo
   const starts = shots.map((_shot, shotIndex) =>
     shots.slice(0, shotIndex).reduce((sum, shot) => sum + shot.duration, 0),
   );
+
   const total = shots.reduce((sum, shot) => sum + shot.duration, 0);
+
   const [position, setPosition] = useState(
     () =>
       starts[
@@ -66,6 +69,7 @@ export function ScenePreview({ shots, sceneTitle, startShotId, onOpenShot, onClo
         )
       ] ?? 0,
   );
+
   const [playing, setPlaying] = useState(true);
   const [full, setFull] = useState(false);
   // Seconds recorded so far while the video file is being made; null = not recording.
@@ -73,13 +77,16 @@ export function ScenePreview({ shots, sceneTitle, startShotId, onOpenShot, onClo
   const [recordError, setRecordError] = useState<string | null>(null);
   // Closing the preview stops a recording: no CPU spent after it, no file appearing later.
   const recording = useRef<AbortController | null>(null);
+
   useEffect(() => () => recording.current?.abort(), []);
 
   const download = async () => {
     const abort = new AbortController();
+
     recording.current = abort;
     setRecordError(null);
     setRecorded(0);
+
     try {
       const blob = await recordScene(
         shots.map((shot) => ({
@@ -90,8 +97,10 @@ export function ScenePreview({ shots, sceneTitle, startShotId, onOpenShot, onClo
         setRecorded,
         abort.signal,
       );
+
       if (abort.signal.aborted) return;
       const link = document.createElement('a');
+
       link.href = URL.createObjectURL(blob);
       link.download = `${sceneTitle ?? 'scene'}.${videoFormat()?.ext ?? 'webm'}`;
       link.click();
@@ -103,6 +112,7 @@ export function ScenePreview({ shots, sceneTitle, startShotId, onOpenShot, onClo
       if (!abort.signal.aborted) setRecorded(null);
     }
   };
+
   const ended = position >= total;
   const running = playing && !ended;
 
@@ -110,6 +120,7 @@ export function ScenePreview({ shots, sceneTitle, startShotId, onOpenShot, onClo
     if (!running) return;
     // ponytail: 0.1 s per tick, may lag a little on a busy tab; fine for a frame preview.
     const id = setInterval(() => setPosition((previous) => Math.min(total, previous + 0.1)), 100);
+
     return () => clearInterval(id);
   }, [running, total]);
 
@@ -117,7 +128,9 @@ export function ScenePreview({ shots, sceneTitle, startShotId, onOpenShot, onClo
     0,
     starts.findLastIndex((start) => start <= position),
   );
+
   const shot = shots[index];
+
   if (!shot) return null;
   const take = previewTake(shot);
   const takeNumber = take ? shot.takes.indexOf(take) + 1 : 0;

@@ -9,6 +9,7 @@ type Props = { shots: ShotView[]; refresh: () => Promise<void> };
 export function RetryFailed({ shots, refresh }: Props) {
   const failed = shots.filter((shot) => shot.status === 'error');
   const { run, busy, error } = useCommand();
+
   return (
     <>
       <Hint title="Generate a new take for every shot whose latest take failed">
@@ -24,6 +25,7 @@ export function RetryFailed({ shots, refresh }: Props) {
                 failed.map((shot) => shot.id),
                 'retry',
               );
+
               await refresh();
             })
           }

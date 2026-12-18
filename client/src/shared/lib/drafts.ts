@@ -13,9 +13,11 @@ export type ShotDraft = { baseVersion: number; action: string; line: LlmShot['li
 
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((listener) => listener());
+
 function subscribe(onChange: () => void) {
   listeners.add(onChange);
   window.addEventListener('storage', onChange); // other tabs
+
   return () => {
     listeners.delete(onChange);
     window.removeEventListener('storage', onChange);
@@ -29,20 +31,24 @@ function read(key: string): string | null {
     return null; // storage blocked: the editor still works, it just cannot restore
   }
 }
+
 function write(key: string, value: string) {
   try {
     localStorage.setItem(key, value);
   } catch {
     // full or blocked: the text stays in the field, only the restore is lost
   }
+
   emit();
 }
+
 export function clearDraft(key: string) {
   try {
     localStorage.removeItem(key);
   } catch {
     // nothing to remove
   }
+
   emit();
 }
 
@@ -55,12 +61,16 @@ export const writeSceneDraft = (key: string, text: string) => write(key, text);
 
 export function readShotDraft(shotId: string): ShotDraft | null {
   const raw = read(SHOT_PREFIX + shotId);
+
   if (raw === null) return null;
+
   try {
     const parsed = JSON.parse(raw);
     const line = parsed?.line;
+
     const lineOk =
       line === null || (typeof line?.speaker === 'string' && typeof line.text === 'string');
+
     return Number.isInteger(parsed?.baseVersion) && typeof parsed.action === 'string' && lineOk
       ? parsed
       : null;
@@ -68,6 +78,7 @@ export function readShotDraft(shotId: string): ShotDraft | null {
     return null;
   }
 }
+
 export const writeShotDraft = (shotId: string, draft: ShotDraft) =>
   write(SHOT_PREFIX + shotId, JSON.stringify(draft));
 export const clearShotDraft = (shotId: string) => clearDraft(SHOT_PREFIX + shotId);
@@ -88,5 +99,6 @@ function draftedIds(): string {
 /** Ids of the shots that have an unsaved local draft; follows changes while mounted. */
 export function useDraftedShotIds(): Set<string> {
   const ids = useSyncExternalStore(subscribe, draftedIds);
+
   return useMemo(() => new Set(ids ? ids.split(',') : []), [ids]);
 }

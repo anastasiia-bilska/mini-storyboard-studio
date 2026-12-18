@@ -9,8 +9,10 @@ vi.mock('../../shared/api', async (orig) => ({
   approveTake: vi.fn(),
   removeApproval: vi.fn(),
 }));
+
 const removeMock = vi.mocked(removeApproval);
 const approveMock = vi.mocked(approveTake);
+
 beforeEach(() => {
   approveMock.mockReset();
   removeMock.mockReset();
@@ -21,9 +23,11 @@ const button = () => screen.getByRole('button', { name: /^Approve/ }) as HTMLBut
 test('approves the take being viewed and refreshes the board', async () => {
   approveMock.mockResolvedValue({ ok: true });
   const refresh = vi.fn().mockResolvedValue(undefined);
+
   render(
     <ApproveTake shot={makeShot({ id: 's9' })} take={makeTake({ id: 't9' })} refresh={refresh} />,
   );
+
   fireEvent.click(button());
   await vi.waitFor(() => expect(refresh).toHaveBeenCalled());
   expect(approveMock).toHaveBeenCalledWith('s9', 't9');
@@ -46,6 +50,7 @@ test('reads Approved and stays disabled for the already approved take', () => {
       refresh={vi.fn()}
     />,
   );
+
   expect(button().textContent).toBe('Approved');
   expect(button().disabled).toBe(true);
 });
@@ -53,6 +58,7 @@ test('reads Approved and stays disabled for the already approved take', () => {
 test('an approved take offers Remove approval, which removes it and refreshes', async () => {
   removeMock.mockResolvedValue({ ok: true });
   const refresh = vi.fn().mockResolvedValue(undefined);
+
   render(
     <ApproveTake
       shot={makeShot({ id: 's9', approvedTakeId: 't9' })}
@@ -60,6 +66,7 @@ test('an approved take offers Remove approval, which removes it and refreshes', 
       refresh={refresh}
     />,
   );
+
   fireEvent.click(screen.getByRole('button', { name: 'Remove approval' }));
   await vi.waitFor(() => expect(refresh).toHaveBeenCalled());
   expect(removeMock).toHaveBeenCalledWith('s9');

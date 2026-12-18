@@ -9,6 +9,7 @@ describe('pickViewingTake', () => {
       approvedTakeId: 'a',
       takes: [makeTake({ id: 'a' }), makeTake({ id: 'b' })],
     });
+
     expect(pickViewingTake(shot)?.id).toBe('a');
   });
 
@@ -16,6 +17,7 @@ describe('pickViewingTake', () => {
     const shot = makeShot({
       takes: [makeTake({ id: 'a' }), makeTake({ id: 'b' }), makeTake({ id: 'c', status: 'error' })],
     });
+
     expect(pickViewingTake(shot)?.id).toBe('b');
   });
 
@@ -23,6 +25,7 @@ describe('pickViewingTake', () => {
     const shot = makeShot({
       takes: [makeTake({ id: 'a', status: 'error' }), makeTake({ id: 'b', status: 'queued' })],
     });
+
     expect(pickViewingTake(shot)?.id).toBe('b');
     expect(pickViewingTake(makeShot())).toBeNull();
   });
@@ -33,10 +36,12 @@ describe('TakeStrip', () => {
 
   test('numbers the takes, marks old versions and reports the clicked take', () => {
     const onSelect = vi.fn();
+
     render(<TakeStrip takes={takes} selectedId="b" onSelect={onSelect} />);
     expect(screen.getByRole('button', { name: /before edit/ })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Take 1/ }));
     expect(onSelect).toHaveBeenCalledWith('a');
+
     expect(screen.getByRole('button', { name: /Take 2/ }).getAttribute('aria-pressed')).toBe(
       'true',
     );
@@ -46,6 +51,7 @@ describe('TakeStrip', () => {
 describe('TakeThumb', () => {
   const imageOf = (shot: ReturnType<typeof makeShot>) => {
     const { container } = render(<TakeThumb shot={shot} />);
+
     return container.querySelector('img')?.getAttribute('src') ?? null;
   };
 
@@ -54,6 +60,7 @@ describe('TakeThumb', () => {
       approvedTakeId: 'a',
       takes: [makeTake({ id: 'a', imageUrl: 'a.png' }), makeTake({ id: 'b', imageUrl: 'b.png' })],
     });
+
     expect(imageOf(shot)).toBe('a.png');
   });
 
@@ -61,6 +68,7 @@ describe('TakeThumb', () => {
     const shot = makeShot({
       takes: [makeTake({ id: 'a', imageUrl: 'a.png' }), makeTake({ id: 'b', imageUrl: 'b.png' })],
     });
+
     expect(imageOf(shot)).toBe('b.png');
   });
 
@@ -69,9 +77,12 @@ describe('TakeThumb', () => {
       status: 'error',
       takes: [makeTake({ status: 'error', imageUrl: null })],
     });
+
     const { container } = render(<TakeThumb shot={shot} />);
+
     expect(container.querySelector('img')).toBeNull();
     const slot = screen.getByTestId('thumb');
+
     expect(slot.getAttribute('data-status')).toBe('error');
     expect(slot.textContent).toBe('');
   });
@@ -82,6 +93,7 @@ test('the approved take carries a check and says so in its name', () => {
     ...take,
     beforeEdit: false,
   }));
+
   render(<TakeStrip takes={takes} selectedId="b" approvedId="a" onSelect={() => {}} />);
   expect(screen.getByRole('button', { name: 'Take 1 · approved' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Take 2' })).toBeTruthy();

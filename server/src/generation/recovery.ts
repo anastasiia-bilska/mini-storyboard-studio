@@ -9,6 +9,7 @@ export function recover(db: Db, pool: { enqueue(takeId: string): void }, now = D
       finishedAt: now(),
     });
   }
+
   for (const take of db.listTakesByStatus('queued')) pool.enqueue(take.id);
 }
 

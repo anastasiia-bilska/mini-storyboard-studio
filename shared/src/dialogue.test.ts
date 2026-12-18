@@ -18,14 +18,17 @@ const chunked = (lines = parseDialogue(EXAMPLE_SCENE)): LlmShot[] =>
   lines.flatMap(({ speaker, text }) => {
     const words = text.split(/\s+/);
     const out: LlmShot[] = [];
+
     for (let start = 0; start < words.length; start += 12)
       out.push(shot(speaker, words.slice(start, start + 12).join(' ')));
+
     return out;
   });
 
 describe('parseDialogue', () => {
   test('the assignment scene has three lines: claire, maya, claire', () => {
     const lines = parseDialogue(EXAMPLE_SCENE);
+
     expect(lines.map((line) => line.speaker)).toEqual(['claire', 'maya', 'claire']);
     expect(countWords(lines[0].text)).toBe(46);
     expect(lines[0].text.startsWith("You weren't supposed")).toBe(true);
@@ -51,8 +54,10 @@ describe('compareDialogue', () => {
       ...line,
       text: line.text.replace('I wanted to tell you myself, ', ''),
     }));
+
     expect(cut[0].text).not.toBe(expected[0].text);
     const issue = compareDialogue(expected, chunked(cut));
+
     expect(issue?.message).toBe(
       'Dialogue differs from the scene starting at word 9 (claire): expected "i wanted to tell you", got "before the board meeting before"',
     );
@@ -64,6 +69,7 @@ describe('compareDialogue', () => {
       shot('claire', "I'm not leaving you alone with this."),
       shot('maya', 'Then tell me. Now.'),
     ];
+
     expect(compareDialogue(expected, swapped)?.message).toMatch(/starting at word 47 \(maya\)/);
   });
 
@@ -71,16 +77,19 @@ describe('compareDialogue', () => {
     const moved = chunked().map((original) =>
       original.line?.speaker === 'maya' ? shot('claire', original.line.text) : original,
     );
+
     expect(compareDialogue(expected, moved)?.message).toMatch(/starting at word 47 \(maya\)/);
   });
 
   test('missing words at the end are a difference', () => {
     const issue = compareDialogue(expected, chunked().slice(0, -1));
+
     expect(issue?.message).toContain('got "(nothing)"');
   });
 
   test('curly and straight apostrophes and quotes are the same', () => {
     const scene = [{ speaker: 'claire', text: 'I’m not “leaving” you.' }];
+
     expect(compareDialogue(scene, [shot('claire', `I'm not "leaving" you.`)])).toBeNull();
   });
 });
@@ -107,6 +116,7 @@ describe('parseDialogue: formats the review found (C1, I1, I3)', () => {
       'INT. ROOFTOP: EVENING',
       'CUT TO:\nINT. KITCHEN - NIGHT',
     ].join('\n\n');
+
     expect(parseDialogue(scene)).toEqual([]);
   });
 });
@@ -173,6 +183,7 @@ describe('parser speed', () => {
   test('a very long run of spaces does not stall it', () => {
     const evil = 'A' + ' '.repeat(20_000) + '(';
     const started = performance.now();
+
     parseDialogue(evil);
     hasUnparsedCues(evil, IDS);
     expect(performance.now() - started).toBeLessThan(200);
@@ -182,7 +193,9 @@ describe('parser speed', () => {
 describe('compareDialogue: parentheticals (I2)', () => {
   test('stage directions in brackets are not demanded and not penalised', () => {
     const scene = [{ speaker: 'claire', text: '(quietly) Sit down.' }];
+
     expect(compareDialogue(scene, [shot('claire', 'Sit down.')])).toBeNull();
+
     expect(
       compareDialogue(
         [{ speaker: 'claire', text: 'Sit down.' }],

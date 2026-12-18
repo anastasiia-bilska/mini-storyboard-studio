@@ -9,7 +9,9 @@ vi.mock('../../shared/api', async (orig) => ({
   ...(await orig<typeof import('../../shared/api')>()),
   patchShot: vi.fn(),
 }));
+
 const patchMock = vi.mocked(patchShot);
+
 beforeEach(() => {
   patchMock.mockReset();
 });
@@ -21,8 +23,10 @@ const shot = makeShot({
   action: 'Claire sits',
   line: { speaker: 'claire', text: 'Hello there' },
 });
+
 const field = (label: string) => screen.getByLabelText(label) as HTMLTextAreaElement;
 const save = () => screen.getByRole('button', { name: 'Save changes' }) as HTMLButtonElement;
+
 const type = (label: string, value: string) =>
   fireEvent.change(field(label), { target: { value } });
 
@@ -37,11 +41,13 @@ describe('ShotEditor', () => {
   test('saves with the version the shot had and refreshes', async () => {
     patchMock.mockResolvedValue({ ok: true });
     const refresh = vi.fn().mockResolvedValue(undefined);
+
     render(<ShotEditor shot={shot} locked={false} refresh={refresh} />);
     type('Action', 'Claire stands');
     type('Line', 'Hi');
     fireEvent.click(save());
     await vi.waitFor(() => expect(refresh).toHaveBeenCalled());
+
     expect(patchMock).toHaveBeenCalledWith('s1', {
       baseVersion: 3,
       action: 'Claire stands',
@@ -82,6 +88,7 @@ describe('ShotEditor', () => {
     patchMock.mockRejectedValue(
       new ApiError(409, 'Editing is available after generation finishes'),
     );
+
     render(<ShotEditor shot={shot} locked={false} refresh={vi.fn()} />);
     type('Action', 'Claire stands');
     fireEvent.click(save());
@@ -91,6 +98,7 @@ describe('ShotEditor', () => {
 
   test('a poll that brings the same shot does not overwrite what is being typed', () => {
     const { rerender } = render(<ShotEditor shot={shot} locked={false} refresh={vi.fn()} />);
+
     type('Action', 'Half typed');
     rerender(<ShotEditor shot={{ ...shot }} locked={false} refresh={vi.fn()} />);
     expect(field('Action').value).toBe('Half typed');
@@ -99,12 +107,14 @@ describe('ShotEditor', () => {
   test('a shot without dialogue gets a line with Add dialogue, spoken by someone in the shot', async () => {
     patchMock.mockResolvedValue({ ok: true });
     const silent = makeShot({ ...shot, line: null, characters: ['maya', 'claire'] });
+
     render(<ShotEditor shot={silent} locked={false} refresh={vi.fn()} />);
     expect(screen.queryByLabelText('Line')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Add dialogue' }));
     expect(save().disabled).toBe(true); // an empty line cannot be saved
     type('Line', 'Not now');
     fireEvent.click(save());
+
     await vi.waitFor(() =>
       expect(patchMock).toHaveBeenCalledWith('s1', {
         baseVersion: 3,
@@ -120,6 +130,7 @@ describe('ShotEditor', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove dialogue' }));
     expect(screen.queryByLabelText('Line')).toBeNull();
     fireEvent.click(save());
+
     await vi.waitFor(() =>
       expect(patchMock).toHaveBeenCalledWith('s1', {
         baseVersion: 3,
@@ -136,6 +147,7 @@ describe('ShotEditor drafts (ADR-004)', () => {
 
   test('an unsaved edit is restored after the editor is mounted again', () => {
     const first = render(<ShotEditor shot={shot} locked={false} refresh={vi.fn()} />);
+
     type('Action', 'Claire stands');
     type('Line', 'Hi');
     first.unmount();
@@ -144,6 +156,7 @@ describe('ShotEditor drafts (ADR-004)', () => {
     expect(field('Action').value).toBe('Claire stands');
     expect(field('Line').value).toBe('Hi');
     expect(save().disabled).toBe(false);
+
     expect(stored()).toEqual({
       baseVersion: 3,
       action: 'Claire stands',
@@ -153,9 +166,11 @@ describe('ShotEditor drafts (ADR-004)', () => {
 
   test('the draft goes away after a successful save', async () => {
     patchMock.mockResolvedValue({ ok: true });
+
     render(
       <ShotEditor shot={shot} locked={false} refresh={vi.fn().mockResolvedValue(undefined)} />,
     );
+
     type('Action', 'Claire stands');
     expect(stored()).not.toBeNull();
     fireEvent.click(save());
@@ -171,6 +186,7 @@ describe('ShotEditor drafts (ADR-004)', () => {
     expect((await screen.findByRole('alert')).textContent).toContain(
       'Shot changed since this draft',
     );
+
     expect(stored()?.action).toBe('Claire stands');
     fireEvent.click(discard());
     expect(stored()).toBeNull();

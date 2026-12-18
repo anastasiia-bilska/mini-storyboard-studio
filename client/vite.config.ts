@@ -4,6 +4,7 @@ import react from '@vitejs/plugin-react';
 export default defineConfig(({ mode }) => {
   // Root .env (shared with the server); real env vars win.
   const env = loadEnv(mode, '..', '');
+
   return {
     plugins: [react()],
     server: {

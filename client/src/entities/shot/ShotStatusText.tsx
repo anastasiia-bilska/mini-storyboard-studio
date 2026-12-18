@@ -5,6 +5,7 @@ import { shotStatusText } from './status';
 
 export function ShotStatusText({ shot }: { shot: ShotView }) {
   const now = useNow(shot.status === 'generating');
+
   return (
     <Typography component="span" variant="body2" color="text.secondary">
       {shotStatusText(shot, now)}

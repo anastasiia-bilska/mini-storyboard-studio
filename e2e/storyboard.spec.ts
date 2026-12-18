@@ -17,6 +17,7 @@ test('Anya goes from scene to all shots approved', async ({ page }) => {
   for (const shotNumber of [2, 5]) {
     await shotRow(page, shotNumber).click();
     await page.getByRole('button', { name: 'Generate new take' }).click();
+
     await expect(shotRow(page, shotNumber).getByText('Done', { exact: true })).toBeVisible({
       timeout: 15_000,
     });
@@ -24,9 +25,11 @@ test('Anya goes from scene to all shots approved', async ({ page }) => {
 
   for (let shotNumber = 1; shotNumber <= 9; shotNumber++) {
     await shotRow(page, shotNumber).click();
+
     await expect(shotRow(page, shotNumber).getByText('Done', { exact: true })).toBeVisible({
       timeout: 15_000,
     });
+
     await page.getByRole('button', { name: 'Approve' }).click();
   }
 

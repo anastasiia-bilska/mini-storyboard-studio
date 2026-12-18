@@ -45,6 +45,7 @@ describe('buildImagePrompt', () => {
       { ...shot, shotType: null, setting: null, extras: [] },
       CHARACTERS,
     );
+
     expect(bare).not.toMatch(/Setting|Shot type|Extras|null/);
   });
 });
