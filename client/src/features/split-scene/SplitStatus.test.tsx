@@ -91,4 +91,14 @@ describe('SplitStatus', () => {
     expect(screen.getByText('Split on attempt 1 of 3 · 812 tokens')).toBeTruthy();
     expect(container.querySelector('details')).toBeNull();
   });
+
+  test('a finished split without NAME: lines tells that the dialogue check was skipped', () => {
+    show(scene({ status: 'done', attempts: [attempt(1, [])], dialogueCheck: 'skipped' }));
+    expect(screen.getByText('No NAME: line dialogue found — dialogue check skipped')).toBeTruthy();
+  });
+
+  test('a checked split shows no dialogue note', () => {
+    show(scene({ status: 'done', attempts: [attempt(1, [])], dialogueCheck: 'ok' }));
+    expect(screen.queryByText(/dialogue check skipped/)).toBeNull();
+  });
 });

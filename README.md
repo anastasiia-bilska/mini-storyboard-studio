@@ -2,7 +2,7 @@
 
 Paste a scene, let an LLM split it into shots, generate takes for every shot, edit what is wrong, and approve one take per shot.
 
-- **Split:** Gemini turns the scene text into shots. The answer is validated against the assignment's rules; if it is wrong, the model gets the full list of problems and tries again (1 call + up to 2 corrections).
+- **Split:** Gemini turns the scene text into shots. The answer is validated against the assignment's rules; if it is wrong, the model gets the full list of problems and tries again (1 call + up to 2 corrections). If the scene uses the `NAME: text` dialogue format, the model's lines must also match the scene word for word, in order and per speaker ([ADR-017](docs/adr/017-scene-format-dialogue-check.md)).
 - **Generate:** image generation is **simulated** as the assignment describes: 5–20 s per take, about one in five fails, at most three run at once, the rest wait in a queue. Frames are placeholders from `picsum.photos`, so they need internet access.
 - **Edit and approve:** a shot cannot be edited while one of its takes is queued or generating. A take made before an edit is marked `Before edit` and cannot be approved.
 
@@ -59,6 +59,7 @@ client/   React + Material UI, dark theme only
 **Server**
 
 - `db.ts` is the only module that talks to SQLite. Takes carry the shot version they were made for.
+- `shared/src/dialogue.ts` finds the `NAME: text` lines of a scene and compares them with the shots' lines after normalisation (case, apostrophes and punctuation ignored). The first difference is reported as `Dialogue differs from the scene starting at word N (speaker): expected "…", got "…"` and goes back to the model like any other issue. A scene without such lines is split without this check, and the board says so. A speaker who is not in the database is a 400 before the LLM is called. Anya's manual edits are not checked against the scene.
 - `split.ts` runs the correction loop; `llm/gemini.ts` is one `fetch` call with a 30 s timeout and a JSON schema generated from the same Zod schema that validates the answer. A failed call (timeout, network, HTTP error) is reported as such and is not retried.
 - `generation/` holds the three-slot FIFO pool. After a restart a split that was still running is marked failed, takes that were generating are marked failed ("Interrupted by server restart"), and queued takes resume in queue order.
 - `board.ts` builds the whole board snapshot and applies edit and approve rules inside one transaction, so the UI lock is only a hint.
@@ -84,7 +85,7 @@ Not run yet: no API key was available while writing this. Run `npm run smoke:llm
 
 Left out for time; each item has a decision record in [`docs/adr`](docs/adr/README.md).
 
-- Dialogue must match the scene word for word, checked for the `NAME: text` format ([ADR-017](docs/adr/017-scene-format-dialogue-check.md)).
+- The dialogue check covers only the `NAME: text` format; screenplay formats with the name on its own line (Fountain, Final Draft) are split without it.
 - Thumbnails in the shot list and "Retry failed (N)" ([ADR-008](docs/adr/008-list-and-panel-layout.md)). Today the list shows number, duration and status.
 - Shot `title`, `shot_type` and `setting` from the model ([ADR-006](docs/adr/006-llm-shot-contract.md)).
 - Unsaved drafts in `localStorage` ([ADR-004](docs/adr/004-drafts-in-localstorage.md)). Today an unsaved edit is lost when another shot is selected or the page is reloaded, and so is the scene text.

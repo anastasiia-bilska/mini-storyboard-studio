@@ -2,7 +2,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import type { BoardSnapshot } from '@studio/shared';
+import { EXAMPLE_SCENE, type BoardSnapshot } from '@studio/shared';
 import { buildApp } from './app';
 import { openDb, type Db } from './db';
 import type { LlmClient } from './llm/gemini';
@@ -57,6 +57,38 @@ async function splitScene(a: ReturnType<typeof app>) {
 }
 
 describe('scenes', () => {
+  test('a speaker missing from the database is a 400 before any LLM call', async () => {
+    let calls = 0;
+    const counting: LlmClient = async (...args) => {
+      calls++;
+      return llm(...args);
+    };
+    const a = buildApp({ db, llm: counting, generation: { enqueue: () => {} } });
+    const res = await a.inject({
+      method: 'POST',
+      url: '/api/scenes',
+      payload: { text: 'JOHN: Hello there.' },
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().message).toBe('Unknown speaker "john": the character list has maya, claire');
+    expect(calls).toBe(0);
+    expect((await board(a)).scene).toBeNull();
+  });
+
+  test('the assignment scene is split with the dialogue check passed', async () => {
+    const a = app();
+    await a.inject({ method: 'POST', url: '/api/scenes', payload: { text: EXAMPLE_SCENE } });
+    const done = await settled(a);
+    expect(done.scene?.split).toMatchObject({ status: 'done', dialogueCheck: 'ok' });
+  });
+
+  test('a scene without NAME: lines is split with the check skipped', async () => {
+    expect((await splitScene(app())).scene?.split).toMatchObject({
+      status: 'done',
+      dialogueCheck: 'skipped',
+    });
+  });
+
   test('POST /api/scenes answers 202 at once and splits in the background', async () => {
     let open!: () => void;
     gate = new Promise((r) => (open = r));
