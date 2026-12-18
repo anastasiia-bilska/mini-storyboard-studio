@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Box, Chip, Stack, Typography } from '@mui/material';
-import { CHARACTERS, type ShotView } from '@studio/shared';
+import { CHARACTERS, buildImagePrompt, type ShotView } from '@studio/shared';
 import { isShotActive } from '../../entities/shot';
 import { TakeStrip, pickViewingTake } from '../../entities/take';
 import { ApproveTake } from '../../features/approve-take';
@@ -85,6 +85,14 @@ export function ShotPanel({ shot, refresh }: Props) {
               </Box>
             )}
           </Stack>
+          <Box component="details">
+            <Typography component="summary" variant="overline" color="text.secondary">
+              Image prompt
+            </Typography>
+            <Typography component="pre" variant="body2" sx={{ whiteSpace: 'pre-wrap', m: 0 }}>
+              {buildImagePrompt(shot, CHARACTERS)}
+            </Typography>
+          </Box>
           {shot.setting && (
             <Box>
               <Typography variant="overline" color="text.secondary">

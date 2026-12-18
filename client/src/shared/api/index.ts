@@ -42,6 +42,9 @@ export const approveTake = (shotId: string, takeId: string) =>
     body: { takeId },
   });
 
+export const removeApproval = (shotId: string) =>
+  request<{ ok: true }>(`/api/shots/${encodeURIComponent(shotId)}/approve`, { method: 'DELETE' });
+
 export const patchShot = (
   shotId: string,
   body: { baseVersion: number; action: string; line: LlmShot['line'] },

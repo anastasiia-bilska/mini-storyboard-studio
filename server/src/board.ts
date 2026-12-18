@@ -106,3 +106,9 @@ export function approve(db: Db, shotId: string, takeId: string): Result {
     return { ok: true };
   });
 }
+
+export function removeApproval(db: Db, shotId: string): Result {
+  if (!db.getShot(shotId)) return { ok: false, code: 400, message: 'Shot not found' };
+  db.setApproval(shotId, null);
+  return { ok: true };
+}

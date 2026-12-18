@@ -8,7 +8,8 @@ Paste a scene, let an LLM split it into shots, generate takes for every shot, ed
 - **Optional shot fields:** the model may also return `title`, `shot_type` (`wide`, `medium`, `close_up`, `insert`) and `setting` ([ADR-006](docs/adr/006-llm-shot-contract.md)). A wrong value is dropped silently and never costs a correction attempt. The list shows the title (or the first four words of the action), the panel shows the shot type and the setting; the prompt asks the model to update the setting after a time jump such as `LATER`.
 - **Drafts:** the scene text and unsaved shot edits are kept in `localStorage` (`draft:new-scene`, `draft:shot:<id>`), so a reload loses nothing ([ADR-004](docs/adr/004-drafts-in-localstorage.md)). A draft exists only while it differs from the saved values; it is cleared by a successful save or split, `Cancel` or `Discard draft`, and kept after an error. If the shot changed on the server meanwhile, saving answers `Shot changed since this draft` and the draft stays until Anya discards it. A shot with a draft shows `Unsaved draft` in the list, its `Generate new take` is off, and `Generate all` / `Retry failed` skip it and say how many were skipped. Only the shot's action and line are editable, so the draft does not carry `setting`. Abandoned drafts are never cleaned up (about 5 000 fit in the browser's quota).
 - **Scenes:** the `Scenes` button opens a list of all scenes with a short title (the heading, e.g. `Rooftop restaurant`, or `Untitled scene · date`) and `N shots · M approved`, plus `New scene`. The open scene is in the URL as `?scene=<id>`, so a reload opens the same one ([ADR-010](docs/adr/010-minimal-scene-switcher.md)). The generation queue is shared, so switching does not stop it. No search, paging, rename or delete.
-- **Edit and approve:** a shot cannot be edited while one of its takes is queued or generating. A take made before an edit is marked `Before edit` and cannot be approved.
+- **Image prompt:** a collapsed `Image prompt` block in the shot panel shows what would be sent to a real image model for the current version of the shot: shot type, setting, action, and the look and outfit of the characters in the frame, taken from the database ([ADR-006](docs/adr/006-llm-shot-contract.md)). The simulator ignores it; takes do not store a snapshot of it.
+- **Edit and approve:** `Remove approval` frees an approved shot. A shot cannot be edited while one of its takes is queued or generating. A take made before an edit is marked `Before edit` and cannot be approved.
 
 ## Requirements
 
@@ -90,7 +91,6 @@ Not run yet: no API key was available while writing this. Run `npm run smoke:llm
 Left out for time; each item has a decision record in [`docs/adr`](docs/adr/README.md).
 
 - The dialogue check covers only the `NAME: text` format; screenplay formats with the name on its own line (Fountain, Final Draft) are split without it.
-- Image prompt panel and "Remove approval".
 - Not planned: mobile layout, light theme, reordering shots and the scene preview player ([design review](docs/design-review.md)).
 
 <!-- "Decisions and trade-offs" section: written by the author. -->

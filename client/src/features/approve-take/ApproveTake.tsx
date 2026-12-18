@@ -1,7 +1,7 @@
 import { Alert, Button } from '@mui/material';
 import type { ShotView } from '@studio/shared';
 import type { TakeView } from '../../entities/take';
-import { approveTake } from '../../shared/api';
+import { approveTake, removeApproval } from '../../shared/api';
 import { useCommand } from '../../shared/lib';
 
 type Props = { shot: ShotView; take: TakeView | null; refresh: () => Promise<void> };
@@ -25,6 +25,20 @@ export function ApproveTake({ shot, take, refresh }: Props) {
       >
         {approved ? 'Approved' : 'Approve'}
       </Button>
+      {shot.approvedTakeId !== null && (
+        <Button
+          fullWidth
+          disabled={busy}
+          onClick={() =>
+            run(async () => {
+              await removeApproval(shot.id);
+              await refresh();
+            })
+          }
+        >
+          Remove approval
+        </Button>
+      )}
       {error && <Alert severity="error">{error}</Alert>}
     </>
   );

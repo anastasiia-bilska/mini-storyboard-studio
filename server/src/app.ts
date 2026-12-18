@@ -1,7 +1,15 @@
 import Fastify from 'fastify';
 import { z } from 'zod';
 import { ShotSchema, parseDialogue, type Attempt } from '@studio/shared';
-import { approve, editShot, getSnapshot, hasActiveTake, shotStatus, type Result } from './board';
+import {
+  approve,
+  editShot,
+  getSnapshot,
+  hasActiveTake,
+  removeApproval,
+  shotStatus,
+  type Result,
+} from './board';
 import type { Db } from './db';
 import type { LlmClient } from './llm/gemini';
 import { splitScene } from './split';
@@ -151,6 +159,10 @@ export function buildApp(deps: {
     if ('error' in body) return res.code(400).send({ message: body.error });
     return reply(res, approve(db, req.params.id, body.takeId));
   });
+
+  app.delete<{ Params: { id: string } }>('/api/shots/:id/approve', async (req, res) =>
+    reply(res, removeApproval(db, req.params.id)),
+  );
 
   return app;
 }

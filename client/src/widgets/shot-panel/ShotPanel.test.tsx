@@ -76,3 +76,20 @@ test('shows the shot type next to the duration', () => {
   panel(makeShot({ shotType: 'close_up' }));
   expect(screen.getByText('close up')).toBeTruthy();
 });
+
+test('a collapsed Image prompt block shows the prompt of the current version', () => {
+  const { rerender } = panel(
+    makeShot({ characters: ['claire'], action: 'Claire sits', setting: 'Rooftop' }),
+  );
+  const block = screen.getByText('Image prompt').closest('details')!;
+  expect(block.open).toBe(false);
+  expect(block.textContent).toContain('grey suit, white shirt');
+  expect(block.textContent).toContain('Claire sits');
+  rerender(
+    <ShotPanel
+      shot={makeShot({ characters: ['claire'], action: 'Claire stands', version: 2 })}
+      refresh={vi.fn()}
+    />,
+  );
+  expect(block.textContent).toContain('Claire stands');
+});

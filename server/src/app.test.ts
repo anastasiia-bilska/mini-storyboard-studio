@@ -323,6 +323,29 @@ describe('generation and edits', () => {
     expect(res.statusCode).toBe(400);
   });
 
+  test('DELETE /api/shots/:id/approve removes the approval', async () => {
+    const a = app();
+    const [shot] = (await splitScene(a)).shots;
+    await a.inject({
+      method: 'POST',
+      url: '/api/generate',
+      payload: { shotIds: [shot.id], mode: 'one' },
+    });
+    db.setTakeStatus(enqueued[0], { status: 'done', imageUrl: 'https://img', finishedAt: 1 });
+    await a.inject({
+      method: 'POST',
+      url: `/api/shots/${shot.id}/approve`,
+      payload: { takeId: enqueued[0] },
+    });
+    expect((await board(a)).progress.approved).toBe(1);
+
+    const res = await a.inject({ method: 'DELETE', url: `/api/shots/${shot.id}/approve` });
+    expect(res.statusCode).toBe(200);
+    const after = await board(a);
+    expect(after.progress.approved).toBe(0);
+    expect(after.shots[0].approvedTakeId).toBeNull();
+  });
+
   test('a restart on the same file serves the same shots, takes and approvals', async () => {
     const a = app();
     const [shot] = (await splitScene(a)).shots;

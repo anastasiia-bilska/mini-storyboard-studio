@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import type { LlmShot } from '@studio/shared';
-import { approve, editShot, getSnapshot } from './board';
+import { approve, editShot, getSnapshot, removeApproval } from './board';
 import { openDb, type Db } from './db';
 
 const SHOT: LlmShot = {
@@ -135,6 +135,18 @@ describe('approve', () => {
     const take = doneTake();
     expect(approve(db, shotId, take.id)).toEqual({ ok: true });
     expect(getSnapshot(db, sceneId, true).progress).toEqual({ approved: 1, total: 2 });
+  });
+
+  test('removing the approval frees the shot and takes one off the progress', () => {
+    approve(db, shotId, doneTake().id);
+    expect(removeApproval(db, shotId)).toEqual({ ok: true });
+    expect(view().approvedTakeId).toBeNull();
+    expect(getSnapshot(db, sceneId, true).progress).toEqual({ approved: 0, total: 2 });
+  });
+
+  test('removing an approval that is not there is fine; an unknown shot is a 400', () => {
+    expect(removeApproval(db, shotId)).toEqual({ ok: true });
+    expect(removeApproval(db, 'nope')).toMatchObject({ ok: false, code: 400 });
   });
 
   test('approving another take replaces the previous one', () => {
