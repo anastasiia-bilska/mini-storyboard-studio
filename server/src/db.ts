@@ -120,6 +120,14 @@ export function openDb(path: string) {
         );
     },
 
+    failRunningSplits(failure: string) {
+      sql
+        .prepare(
+          "UPDATE scenes SET split_status = 'failed', split_failure = ? WHERE split_status = 'running'",
+        )
+        .run(failure);
+    },
+
     getScene(id: string): { id: string; text: string; split: SplitRecord } | null {
       const r = sql.prepare('SELECT * FROM scenes WHERE id = ?').get(id);
       if (!r) return null;

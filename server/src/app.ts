@@ -1,0 +1,134 @@
+import Fastify from 'fastify';
+import { z } from 'zod';
+import type { Attempt } from '@studio/shared';
+import { approve, editShot, getSnapshot, type Result } from './board';
+import type { Db } from './db';
+import type { LlmClient } from './llm/gemini';
+import { splitScene } from './split';
+
+const SceneBody = z.object({ text: z.string().trim().min(1, 'Scene text is empty') });
+const GenerateBody = z.object({ shotIds: z.array(z.string()), mode: z.enum(['all', 'one']) });
+const EditBody = z.object({
+  baseVersion: z.int(),
+  action: z.string(),
+  line: z.object({ speaker: z.string(), text: z.string().min(1) }).nullable(),
+});
+const ApproveBody = z.object({ takeId: z.string() });
+
+const NO_API_KEY = {
+  code: 'NO_API_KEY',
+  message: 'Add GEMINI_API_KEY to .env and restart the server',
+};
+const ACTIVE = new Set(['queued', 'generating']);
+
+export function buildApp(deps: {
+  db: Db;
+  llm: LlmClient | null;
+  generation: { enqueue(takeId: string): void };
+  now?: () => number;
+}) {
+  const { db, llm, generation } = deps;
+  const now = deps.now ?? Date.now;
+  const app = Fastify();
+
+  const parse = <T>(schema: z.ZodType<T>, body: unknown): T | { error: string } => {
+    const r = schema.safeParse(body);
+    return r.success ? r.data : { error: r.error.issues.map((i) => i.message).join('; ') };
+  };
+  const reply = (res: { code(c: number): { send(b: unknown): unknown } }, result: Result) =>
+    result.ok
+      ? res.code(200).send({ ok: true })
+      : res.code(result.code).send({ message: result.message });
+
+  /** Runs in the background; progress and the outcome are written to the scene (polled by the board). */
+  function runSplit(sceneId: string, sceneText: string, client: LlmClient) {
+    const progress = (attempts: Attempt[], currentAttempt: number) =>
+      db.setSplit(sceneId, { status: 'running', attempts, failure: null, currentAttempt });
+    progress([], 1);
+    splitScene({ llm: client, now }, { sceneText, characters: db.listCharacters() }, progress)
+      .then((result) => {
+        if (result.ok) {
+          db.tx(() => {
+            db.insertShots(sceneId, result.shots);
+            db.setSplit(sceneId, {
+              status: 'done',
+              attempts: result.attempts,
+              failure: null,
+              currentAttempt: result.attempts.length,
+            });
+          });
+        } else {
+          db.setSplit(sceneId, {
+            status: 'failed',
+            attempts: result.attempts,
+            failure: result.failure,
+            currentAttempt: result.attempts.length,
+          });
+        }
+      })
+      .catch((err) => {
+        app.log.error(err);
+        db.setSplit(sceneId, {
+          status: 'failed',
+          attempts: [],
+          failure: `Split failed: ${(err as Error).message}`,
+          currentAttempt: 0,
+        });
+      });
+  }
+
+  app.get<{ Querystring: { scene?: string } }>('/api/board', async (req) =>
+    getSnapshot(db, req.query.scene ?? null, llm !== null),
+  );
+
+  app.post('/api/scenes', async (req, res) => {
+    if (!llm) return res.code(503).send(NO_API_KEY);
+    const body = parse(SceneBody, req.body);
+    if ('error' in body) return res.code(400).send({ message: body.error });
+    const sceneId = db.createScene(body.text, now());
+    runSplit(sceneId, body.text, llm);
+    return res.code(202).send({ sceneId });
+  });
+
+  app.post<{ Params: { id: string } }>('/api/scenes/:id/split', async (req, res) => {
+    if (!llm) return res.code(503).send(NO_API_KEY);
+    const scene = db.getScene(req.params.id);
+    if (!scene) return res.code(404).send({ message: 'Scene not found' });
+    if (scene.split.status !== 'failed')
+      return res.code(409).send({ message: 'Only a failed split can be tried again' });
+    runSplit(scene.id, scene.text, llm);
+    return res.code(202).send({ sceneId: scene.id });
+  });
+
+  app.post('/api/generate', async (req, res) => {
+    const body = parse(GenerateBody, req.body);
+    if ('error' in body) return res.code(400).send({ message: body.error });
+    // Synchronous check-and-insert: a double click cannot queue a shot twice.
+    const takeIds = db.tx(() =>
+      body.shotIds.flatMap((shotId) => {
+        const shot = db.getShot(shotId);
+        if (!shot) return [];
+        const takes = db.listTakes(shotId);
+        if (takes.some((t) => ACTIVE.has(t.status))) return [];
+        if (body.mode === 'all' && takes.length > 0) return [];
+        return [db.insertTake(shotId, shot.version, now()).id];
+      }),
+    );
+    takeIds.forEach((id) => generation.enqueue(id));
+    return { enqueued: takeIds.length };
+  });
+
+  app.patch<{ Params: { id: string } }>('/api/shots/:id', async (req, res) => {
+    const body = parse(EditBody, req.body);
+    if ('error' in body) return res.code(400).send({ message: body.error });
+    return reply(res, editShot(db, req.params.id, body));
+  });
+
+  app.post<{ Params: { id: string } }>('/api/shots/:id/approve', async (req, res) => {
+    const body = parse(ApproveBody, req.body);
+    if ('error' in body) return res.code(400).send({ message: body.error });
+    return reply(res, approve(db, req.params.id, body.takeId));
+  });
+
+  return app;
+}
