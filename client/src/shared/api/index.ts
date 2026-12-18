@@ -1,4 +1,4 @@
-import type { BoardSnapshot } from '@studio/shared';
+import type { BoardSnapshot, LlmShot } from '@studio/shared';
 
 export class ApiError extends Error {
   constructor(
@@ -32,3 +32,17 @@ export const createScene = (text: string) =>
 
 export const resplitScene = (sceneId: string) =>
   request<unknown>(`/api/scenes/${encodeURIComponent(sceneId)}/split`, { method: 'POST' });
+
+export const generate = (shotIds: string[], mode: 'all' | 'one') =>
+  request<{ enqueued: number }>('/api/generate', { method: 'POST', body: { shotIds, mode } });
+
+export const approveTake = (shotId: string, takeId: string) =>
+  request<{ ok: true }>(`/api/shots/${encodeURIComponent(shotId)}/approve`, {
+    method: 'POST',
+    body: { takeId },
+  });
+
+export const patchShot = (
+  shotId: string,
+  body: { baseVersion: number; action: string; line: LlmShot['line'] },
+) => request<{ ok: true }>(`/api/shots/${encodeURIComponent(shotId)}`, { method: 'PATCH', body });

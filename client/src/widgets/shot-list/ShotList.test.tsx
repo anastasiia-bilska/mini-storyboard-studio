@@ -1,0 +1,46 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { expect, test, vi } from 'vitest';
+import { makeShot, makeTake } from '../../shared/testing';
+import { ShotList } from './index';
+
+const shots = [
+  makeShot({ id: 'a', n: 1, status: 'done', approvedTakeId: 't1', takes: [makeTake()] }),
+  makeShot({ id: 'b', n: 2, status: 'error', takes: [makeTake({ id: 't2', status: 'error' })] }),
+  makeShot({ id: 'c', n: 3, status: 'not_started' }),
+];
+
+test('one listitem per shot with its number, status and approval mark', () => {
+  render(<ShotList shots={shots} selectedId="a" onSelect={vi.fn()} />);
+  const rows = screen.getAllByRole('listitem');
+  expect(rows).toHaveLength(3);
+  expect(within(rows[0]).getByText('Shot 1')).toBeTruthy();
+  expect(within(rows[0]).getByText('Done')).toBeTruthy();
+  expect(within(rows[0]).getByText('Approved')).toBeTruthy();
+  expect(within(rows[1]).getByText('Failed')).toBeTruthy();
+  expect(within(rows[1]).queryByText('Approved')).toBeNull();
+  expect(within(rows[2]).getByText('Not started')).toBeTruthy();
+});
+
+test('clicking a row selects its shot; the selected row is marked', () => {
+  const onSelect = vi.fn();
+  render(<ShotList shots={shots} selectedId="a" onSelect={onSelect} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Open shot 2' }));
+  expect(onSelect).toHaveBeenCalledWith('b');
+  expect(screen.getByRole('button', { name: 'Open shot 1' }).getAttribute('aria-current')).toBe(
+    'true',
+  );
+  expect(
+    screen.getByRole('button', { name: 'Open shot 2' }).getAttribute('aria-current'),
+  ).toBeNull();
+});
+
+test('row buttons are named by shot number only, so they never look like the Approve button', () => {
+  render(<ShotList shots={shots} selectedId="a" onSelect={vi.fn()} />);
+  expect(screen.queryByRole('button', { name: /approve/i })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Open shot 1' })).toBeTruthy();
+});
+
+test('the row text keeps the shot number a separate word from the duration', () => {
+  render(<ShotList shots={shots} selectedId="a" onSelect={vi.fn()} />);
+  expect(screen.getAllByRole('listitem')[1].textContent).toMatch(/\bShot 2\b/);
+});
