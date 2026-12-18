@@ -13,16 +13,25 @@
   "scripts": {
     "dev": "concurrently -k -n server,client -c blue,magenta \"npm run dev -w @studio/server\" \"npm run dev -w @studio/client\"",
     "test": "vitest run",
+    "typecheck": "tsc -p .",
     "test:e2e": "playwright test",
-    "smoke:llm": "tsx server/scripts/smoke-llm.ts"
+    "smoke:llm": "tsx server/scripts/smoke-llm.ts",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.0",
     "@testing-library/react": "^16.3.3",
     "concurrently": "^10.1.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "jsdom": "^31.3.0",
+    "prettier": "^3.10.3",
     "tsx": "^4.23.16",
-    "typescript": "^7.0.2",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.76.0",
     "vitest": "^5.1.2"
   }
 }

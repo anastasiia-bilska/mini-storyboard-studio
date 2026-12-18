@@ -5,7 +5,14 @@ export default defineConfig({
     projects: [
       { test: { name: 'shared', root: './shared', environment: 'node' } },
       { test: { name: 'server', root: './server', environment: 'node' } },
-      { test: { name: 'client', root: './client', environment: 'jsdom' } },
+      {
+        test: {
+          name: 'client',
+          root: './client',
+          environment: 'jsdom',
+          setupFiles: ['./src/test-setup.ts'],
+        },
+      },
     ],
   },
 });

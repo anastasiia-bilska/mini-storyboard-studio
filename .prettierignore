@@ -1,0 +1,3 @@
+# Markdown is hand-written (ADRs, README, AGENT_LOG): never reformat it.
+*.md
+package-lock.json
