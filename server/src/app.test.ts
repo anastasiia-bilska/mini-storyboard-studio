@@ -1,0 +1,255 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { BoardSnapshot } from '@studio/shared';
+import { buildApp } from './app';
+import { openDb, type Db } from './db';
+import type { LlmClient } from './llm/gemini';
+import { TEST_MODE_SHOTS } from './test-mode';
+
+const VALID = { text: JSON.stringify({ shots: TEST_MODE_SHOTS }), tokens: 812 };
+const INVALID = { text: 'not json', tokens: 5 };
+
+let path: string;
+let db: Db;
+let enqueued: string[];
+let answers: (typeof VALID | Error)[];
+let gate: Promise<void>;
+const llm: LlmClient = async () => {
+  await gate;
+  const next = answers.shift() ?? VALID;
+  if (next instanceof Error) throw next;
+  return next;
+};
+const app = (withLlm = true) =>
+  buildApp({ db, llm: withLlm ? llm : null, generation: { enqueue: (id) => enqueued.push(id) } });
+
+beforeEach(() => {
+  path = join(mkdtempSync(join(tmpdir(), 'studio-')), 'app.db');
+  db = openDb(path);
+  enqueued = [];
+  answers = [];
+  gate = Promise.resolve();
+});
+afterEach(() => db.close());
+
+const board = async (a: ReturnType<typeof app>, scene?: string) =>
+  (await a.inject({ url: `/api/board${scene ? `?scene=${scene}` : ''}` })).json() as BoardSnapshot;
+
+async function settled(a: ReturnType<typeof app>) {
+  for (let i = 0; i < 50; i++) {
+    const b = await board(a);
+    if (b.scene?.split.status !== 'running') return b;
+    await new Promise((r) => setTimeout(r, 0));
+  }
+  throw new Error('split never finished');
+}
+
+async function splitScene(a: ReturnType<typeof app>) {
+  const res = await a.inject({
+    method: 'POST',
+    url: '/api/scenes',
+    payload: { text: 'INT. ROOFTOP' },
+  });
+  expect(res.statusCode).toBe(202);
+  return settled(a);
+}
+
+describe('scenes', () => {
+  test('POST /api/scenes answers 202 at once and splits in the background', async () => {
+    let open!: () => void;
+    gate = new Promise((r) => (open = r));
+    const a = app();
+    const res = await a.inject({
+      method: 'POST',
+      url: '/api/scenes',
+      payload: { text: 'INT. ROOFTOP' },
+    });
+    expect(res.statusCode).toBe(202);
+    expect((await board(a)).scene?.split).toMatchObject({ status: 'running', currentAttempt: 1 });
+
+    open();
+    const done = await settled(a);
+    expect(done.scene?.split).toMatchObject({ status: 'done', attempts: [{ n: 1, tokens: 812 }] });
+    expect(done.shots).toHaveLength(9);
+    expect(done.shots.every((s) => s.status === 'not_started')).toBe(true);
+    expect(res.json()).toEqual({ sceneId: done.scene?.id });
+  });
+
+  test('without an LLM key: 503 NO_API_KEY with nothing but the explanation', async () => {
+    const res = await app(false).inject({
+      method: 'POST',
+      url: '/api/scenes',
+      payload: { text: 'x' },
+    });
+    expect(res.statusCode).toBe(503);
+    expect(res.json()).toEqual({
+      code: 'NO_API_KEY',
+      message: 'Add GEMINI_API_KEY to .env and restart the server',
+    });
+    expect((await board(app(false))).llmConfigured).toBe(false);
+  });
+
+  test('empty scene text is a 400', async () => {
+    const res = await app().inject({ method: 'POST', url: '/api/scenes', payload: { text: '  ' } });
+    expect(res.statusCode).toBe(400);
+  });
+
+  test('a second scene while one is still splitting is a 409; nothing is created', async () => {
+    let open!: () => void;
+    gate = new Promise((r) => (open = r));
+    const a = app();
+    const post = () =>
+      a.inject({ method: 'POST', url: '/api/scenes', payload: { text: 'INT. ROOFTOP' } });
+    expect((await post()).statusCode).toBe(202);
+    const second = await post();
+    expect(second.statusCode).toBe(409);
+    expect(second.json()).toEqual({ message: 'A scene is still being split — wait for it' });
+    expect((await board(a)).scenes).toHaveLength(1);
+    open();
+    await settled(a);
+  });
+
+  test('scene text over 20 000 characters is a 400', async () => {
+    const text = 'x'.repeat(20_001);
+    const res = await app().inject({ method: 'POST', url: '/api/scenes', payload: { text } });
+    expect(res.statusCode).toBe(400);
+  });
+
+  test('an unexpected error keeps the attempts made, logs, and shows no internals', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    answers = [INVALID, new Error('SQLITE_BUSY: database is locked')];
+    try {
+      const failed = await splitScene(app());
+      expect(failed.scene?.split).toMatchObject({
+        status: 'failed',
+        failure: 'Split failed unexpectedly — try again',
+        attempts: [{ n: 1, errors: ['Response is not valid JSON'] }],
+      });
+      expect(log).toHaveBeenCalled();
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  test('a failed split can be tried again', async () => {
+    answers = [INVALID, INVALID, INVALID];
+    const a = app();
+    const failed = await splitScene(a);
+    expect(failed.scene?.split).toMatchObject({ status: 'failed', failure: 'Validation failed' });
+    expect(failed.shots).toHaveLength(0);
+
+    const res = await a.inject({ method: 'POST', url: `/api/scenes/${failed.scene!.id}/split` });
+    expect(res.statusCode).toBe(202);
+    const done = await settled(a);
+    expect(done.scene?.split.status).toBe('done');
+    expect(done.shots).toHaveLength(9);
+  });
+});
+
+describe('generation and edits', () => {
+  test('Generate all twice queues each shot once', async () => {
+    const a = app();
+    const { shots } = await splitScene(a);
+    const ids = shots.map((s) => s.id);
+    const gen = (mode: string) =>
+      a.inject({ method: 'POST', url: '/api/generate', payload: { shotIds: ids, mode } });
+
+    expect((await gen('all')).json()).toEqual({ enqueued: 9 });
+    expect((await gen('all')).json()).toEqual({ enqueued: 0 });
+    expect(enqueued).toHaveLength(9);
+    expect((await board(a)).counts.queued).toBe(9);
+  });
+
+  test('after an edit, Generate all queues the shot again', async () => {
+    const a = app();
+    const [shot] = (await splitScene(a)).shots;
+    const take = db.insertTake(shot.id, 1, 0);
+    db.setTakeStatus(take.id, { status: 'done', imageUrl: 'https://img' });
+    await a.inject({
+      method: 'PATCH',
+      url: `/api/shots/${shot.id}`,
+      payload: { baseVersion: 1, action: 'Changed', line: shot.line },
+    });
+    const res = await a.inject({
+      method: 'POST',
+      url: '/api/generate',
+      payload: { shotIds: [shot.id], mode: 'all' },
+    });
+    expect(res.json()).toEqual({ enqueued: 1 });
+  });
+
+  test('editing a shot with a queued take is a 409', async () => {
+    const a = app();
+    const [shot] = (await splitScene(a)).shots;
+    await a.inject({
+      method: 'POST',
+      url: '/api/generate',
+      payload: { shotIds: [shot.id], mode: 'one' },
+    });
+    const res = await a.inject({
+      method: 'PATCH',
+      url: `/api/shots/${shot.id}`,
+      payload: { baseVersion: 1, action: 'Changed', line: shot.line },
+    });
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toEqual({ message: 'Editing is available after generation finishes' });
+  });
+
+  test('a line of only spaces is a 400', async () => {
+    const a = app();
+    const shot = (await splitScene(a)).shots.find((s) => s.line)!;
+    const res = await a.inject({
+      method: 'PATCH',
+      url: `/api/shots/${shot.id}`,
+      payload: { baseVersion: 1, action: shot.action, line: { ...shot.line, text: '   ' } },
+    });
+    expect(res.statusCode).toBe(400);
+  });
+
+  test('approving a take made before the last edit is a 400', async () => {
+    const a = app();
+    const [shot] = (await splitScene(a)).shots;
+    await a.inject({
+      method: 'POST',
+      url: '/api/generate',
+      payload: { shotIds: [shot.id], mode: 'one' },
+    });
+    db.setTakeStatus(enqueued[0], { status: 'done', imageUrl: 'https://img', finishedAt: 1 });
+    await a.inject({
+      method: 'PATCH',
+      url: `/api/shots/${shot.id}`,
+      payload: { baseVersion: 1, action: 'Changed', line: shot.line },
+    });
+
+    const res = await a.inject({
+      method: 'POST',
+      url: `/api/shots/${shot.id}/approve`,
+      payload: { takeId: enqueued[0] },
+    });
+    expect(res.statusCode).toBe(400);
+  });
+
+  test('a restart on the same file serves the same shots, takes and approvals', async () => {
+    const a = app();
+    const [shot] = (await splitScene(a)).shots;
+    await a.inject({
+      method: 'POST',
+      url: '/api/generate',
+      payload: { shotIds: [shot.id], mode: 'one' },
+    });
+    db.setTakeStatus(enqueued[0], { status: 'done', imageUrl: 'https://img', finishedAt: 1 });
+    await a.inject({
+      method: 'POST',
+      url: `/api/shots/${shot.id}/approve`,
+      payload: { takeId: enqueued[0] },
+    });
+    const before = await board(a);
+
+    await a.close();
+    db.close();
+    db = openDb(path);
+    expect(await board(app())).toEqual(before);
+  });
+});

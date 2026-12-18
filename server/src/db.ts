@@ -120,6 +120,21 @@ export function openDb(path: string) {
         );
     },
 
+    isSplitRunning(): boolean {
+      return (
+        sql.prepare("SELECT 1 FROM scenes WHERE split_status = 'running' LIMIT 1").get() !==
+        undefined
+      );
+    },
+
+    failRunningSplits(failure: string) {
+      sql
+        .prepare(
+          "UPDATE scenes SET split_status = 'failed', split_failure = ? WHERE split_status = 'running'",
+        )
+        .run(failure);
+    },
+
     getScene(id: string): { id: string; text: string; split: SplitRecord } | null {
       const r = sql.prepare('SELECT * FROM scenes WHERE id = ?').get(id);
       if (!r) return null;

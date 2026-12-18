@@ -11,3 +11,6 @@ export function recover(db: Db, pool: { enqueue(takeId: string): void }) {
   }
   for (const take of db.listTakesByStatus('queued')) pool.enqueue(take.id);
 }
+
+/** After a restart: a split that was still running will never finish. */
+export const recoverSplits = (db: Db) => db.failRunningSplits('Interrupted by server restart');
