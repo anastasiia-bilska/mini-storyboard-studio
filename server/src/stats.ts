@@ -27,18 +27,21 @@ export type SplitSummary = {
 
 const UNTRACKED_LABEL = 'before tracking';
 
-const COLUMNS = [
-  { title: 'model · prompt', width: 28 },
-  { title: 'splits', width: 8 },
-  { title: 'success', width: 12 },
-  { title: '1st pass', width: 12 },
-  { title: 'attempts', width: 10 },
-  { title: 'infra fail', width: 12 },
-  { title: 'issues', width: 30 },
-  { title: 'tokens p50/p95', width: 16 },
-  { title: 's p50/p95', width: 12 },
-  { title: 'edited', width: 0 },
+const COLUMN_TITLES = [
+  'model · prompt',
+  'splits',
+  'success',
+  '1st pass',
+  'attempts',
+  'infra fail',
+  'issues',
+  'tokens p50/p95',
+  's p50/p95',
+  'edited',
 ];
+
+/** Two spaces after the widest cell of each column, so a long value never touches the next one. */
+const COLUMN_GAP = 2;
 
 /** The model's own result counts; everything else is infrastructure. */
 const isModelOutcome = (outcome: SplitOutcome): boolean =>
@@ -117,10 +120,18 @@ export function formatSummaries(summaries: SplitSummary[]): string {
     share(summary.editedShots, summary.shots),
   ]);
 
-  return [COLUMNS.map((column) => column.title), ...rows]
+  return formatTable(COLUMN_TITLES, rows);
+}
+
+export function formatTable(titles: string[], rows: string[][]): string {
+  const lines = [titles, ...rows];
+  const widths = titles.map(
+    (_title, column) => Math.max(...lines.map((cells) => cells[column].length)) + COLUMN_GAP,
+  );
+  return lines
     .map((cells) =>
       cells
-        .map((cell, index) => cell.padEnd(COLUMNS[index].width))
+        .map((cell, column) => cell.padEnd(widths[column]))
         .join('')
         .trimEnd(),
     )

@@ -106,6 +106,15 @@ describe('formatSummaries', () => {
     expect(untracked).toMatch(/^before tracking\s+1/);
   });
 
+  test('a long label keeps a gap before the next column', () => {
+    const text = formatSummaries(
+      summarizeSplits([outcome({ model: 'gemini-3.5-flash-lite-preview-long-name' })]),
+    );
+    expect(text.split('\n')[1]).toMatch(
+      /^gemini-3\.5-flash-lite-preview-long-name · aaaa1111\s{2,}1\s/,
+    );
+  });
+
   test('says so when there is nothing to report', () => {
     expect(formatSummaries([])).toBe('No finished splits yet.');
   });

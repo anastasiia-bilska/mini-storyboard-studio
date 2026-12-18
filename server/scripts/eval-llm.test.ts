@@ -175,9 +175,22 @@ describe('runEval', () => {
     };
     const runs = await runEval({ llm, now, sleep: async () => {} }, [quietScene], 3, meta);
     const [header, row] = formatCaseTable(runs).split('\n');
-    expect(header).toMatch(/case\s+ok\s+1st pass\s+checks\s+failed checks/);
+    expect(header).toMatch(/case\s+ok\s+1st pass\s+checks\s+problems/);
     expect(row).toMatch(
       /quiet\s+3\/3\s+3\/3\s+2\/3\s+shot 1 has a line, but the scene has no dialogue ×1/,
+    );
+  });
+
+  test('formatCaseTable names why a split failed, cut to its first line', async () => {
+    const quota =
+      'HTTP 429: You exceeded your current quota, please check your plan and billing details.\n* Quota exceeded';
+    const llm: LlmClient = async () => {
+      throw new LlmCallError('http', quota);
+    };
+    const runs = await runEval({ llm, now, sleep: async () => {} }, [quietScene], 2, meta);
+    const [, row] = formatCaseTable(runs).split('\n');
+    expect(row).toMatch(
+      /quiet\s+0\/2\s+0\/2\s+0\/0\s+LLM call failed: HTTP 429: You exceeded your current quota… ×2$/,
     );
   });
 });

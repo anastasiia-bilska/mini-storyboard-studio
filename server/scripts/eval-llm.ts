@@ -10,7 +10,7 @@ import type { SplitOutcome } from '../src/db';
 import { createGeminiClient, type LlmClient } from '../src/llm/gemini';
 import { PROMPT_VERSION } from '../src/llm/prompt';
 import { splitScene } from '../src/split';
-import { formatSummaries, summarizeSplits } from '../src/stats';
+import { formatSummaries, formatTable, summarizeSplits } from '../src/stats';
 import { EVAL_CASES, type EvalCase } from './eval-cases';
 
 export type EvalRun = { caseName: string; outcome: SplitOutcome; checkFailures: string[] };
@@ -25,13 +25,10 @@ const RUNS_PER_CASE = 3;
  */
 const CALL_INTERVAL_MS = 4500;
 
-const CASE_COLUMNS = [
-  { title: 'case', width: 18 },
-  { title: 'ok', width: 6 },
-  { title: '1st pass', width: 10 },
-  { title: 'checks', width: 8 },
-  { title: 'failed checks', width: 0 },
-];
+const CASE_TITLES = ['case', 'ok', '1st pass', 'checks', 'problems'];
+
+/** A provider error can be a page long: the table keeps its first clause. */
+const MAX_REASON_LENGTH = 80;
 
 export async function runEval(
   deps: EvalDeps,
@@ -87,18 +84,24 @@ export function formatCaseTable(runs: EvalRun[]): string {
       `${succeeded.length}/${caseRuns.length}`,
       `${firstPass.length}/${caseRuns.length}`,
       `${clean.length}/${succeeded.length}`,
-      countFailures(caseRuns.flatMap((run) => run.checkFailures)),
+      countFailures(caseRuns.flatMap((run) => problemsOf(run))),
     ];
   });
 
-  return [CASE_COLUMNS.map((column) => column.title), ...rows]
-    .map((cells) =>
-      cells
-        .map((cell, index) => cell.padEnd(CASE_COLUMNS[index].width))
-        .join('')
-        .trimEnd(),
-    )
-    .join('\n');
+  return formatTable(CASE_TITLES, rows);
+}
+
+/** Why a split failed, or what its checks found. */
+function problemsOf(run: EvalRun): string[] {
+  if (run.outcome.failure !== null) return [shortReason(run.outcome.failure)];
+  return run.checkFailures;
+}
+
+function shortReason(failure: string): string {
+  const firstLine = failure.split('\n')[0];
+  const clause = firstLine.split(',')[0].slice(0, MAX_REASON_LENGTH).trimEnd();
+  if (clause === firstLine) return clause;
+  return `${clause}…`;
 }
 
 function countFailures(failures: string[]): string {
