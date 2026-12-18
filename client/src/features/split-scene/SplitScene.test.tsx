@@ -112,6 +112,16 @@ describe('SplitScene', () => {
     expect(createSceneMock).not.toHaveBeenCalled();
   });
 
+  test('Try again re-splits when only surrounding whitespace was added (the server stores trimmed text)', async () => {
+    resplitSceneMock.mockResolvedValue({});
+    const { refresh } = setup(failedBoard());
+    fireEvent.change(field(), { target: { value: 'EXT. ROOFTOP\n' } });
+    fireEvent.click(button('Try again'));
+    await vi.waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(resplitSceneMock).toHaveBeenCalledWith('s1');
+    expect(createSceneMock).not.toHaveBeenCalled();
+  });
+
   test('Try again with edited text creates a new scene instead', async () => {
     createSceneMock.mockResolvedValue({ sceneId: 's2' });
     const { onSceneCreated } = setup(failedBoard());

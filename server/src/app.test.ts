@@ -215,6 +215,18 @@ describe('scenes', () => {
     }
   });
 
+  test('splitting again: an unknown scene is a 404, a scene that did not fail is a 409', async () => {
+    const a = app();
+    const missing = await a.inject({ method: 'POST', url: '/api/scenes/nope/split' });
+    expect(missing.statusCode).toBe(404);
+    const { sceneId } = await a
+      .inject({ method: 'POST', url: '/api/scenes', payload: { text: EXAMPLE_SCENE } })
+      .then((r) => r.json());
+    await vi.waitFor(async () => expect((await board(a)).scene?.split.status).toBe('done'));
+    const done = await a.inject({ method: 'POST', url: `/api/scenes/${sceneId}/split` });
+    expect(done.statusCode).toBe(409);
+  });
+
   test('a failed split can be tried again', async () => {
     answers = [INVALID, INVALID, INVALID];
     const a = app();
@@ -242,6 +254,17 @@ describe('generation and edits', () => {
     expect((await gen('all')).json()).toEqual({ enqueued: 0 });
     expect(enqueued).toHaveLength(9);
     expect((await board(a)).counts.queued).toBe(9);
+  });
+
+  test('the same shot twice in one request, or an unknown id, queues one take', async () => {
+    const a = app();
+    const [shot] = (await splitScene(a)).shots;
+    const res = await a.inject({
+      method: 'POST',
+      url: '/api/generate',
+      payload: { shotIds: [shot.id, shot.id, 'nope'], mode: 'one' },
+    });
+    expect(res.json()).toEqual({ enqueued: 1 });
   });
 
   test('after an edit, Generate all queues the shot again', async () => {
@@ -311,6 +334,7 @@ describe('generation and edits', () => {
       payload: { baseVersion: 1, action: shot.action, line: { ...shot.line, text: '   ' } },
     });
     expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({ message: 'Line is empty' });
   });
 
   test('approving a take made before the last edit is a 400', async () => {
@@ -334,6 +358,47 @@ describe('generation and edits', () => {
       payload: { takeId: enqueued[0] },
     });
     expect(res.statusCode).toBe(400);
+  });
+
+  test('absurdly long edits and shot lists are a 400', async () => {
+    const a = app();
+    const shot = (await splitScene(a)).shots.find((s) => s.line)!;
+    const patch = (payload: object) =>
+      a
+        .inject({ method: 'PATCH', url: `/api/shots/${shot.id}`, payload })
+        .then((r) => r.statusCode);
+    expect(await patch({ baseVersion: 1, action: 'x'.repeat(2_001), line: null })).toBe(400);
+    expect(
+      await patch({
+        baseVersion: 1,
+        action: 'ok',
+        line: { speaker: 'claire', text: 'x'.repeat(501) },
+      }),
+    ).toBe(400);
+    const gen = await a.inject({
+      method: 'POST',
+      url: '/api/generate',
+      payload: { shotIds: Array.from({ length: 101 }, (_, i) => `s${i}`), mode: 'all' },
+    });
+    expect(gen.statusCode).toBe(400);
+  });
+
+  test('an unknown shot or take is a 404, not a 400', async () => {
+    const a = app();
+    const [shot] = (await splitScene(a)).shots;
+    const call = (method: 'PATCH' | 'POST' | 'DELETE', url: string, payload?: object) =>
+      a.inject({ method, url, payload }).then((r) => [r.statusCode, r.json().message]);
+    const edit = { baseVersion: 1, action: 'x', line: null };
+    expect(await call('PATCH', '/api/shots/nope', edit)).toEqual([404, 'Shot not found']);
+    expect(await call('POST', '/api/shots/nope/approve', { takeId: 't' })).toEqual([
+      404,
+      'Take not found',
+    ]);
+    expect(await call('POST', `/api/shots/${shot.id}/approve`, { takeId: 'nope' })).toEqual([
+      404,
+      'Take not found',
+    ]);
+    expect(await call('DELETE', '/api/shots/nope/approve')).toEqual([404, 'Shot not found']);
   });
 
   test('DELETE /api/shots/:id/approve removes the approval', async () => {

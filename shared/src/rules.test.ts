@@ -83,6 +83,13 @@ describe('validateShotEdit', () => {
     ]);
   });
 
+  test('an empty or blank line is explained, not left to the schema', () => {
+    const edit = { action: 'Claire waits', line: { speaker: 'claire', text: '   ' } };
+    expect(validateShotEdit(edit, target)).toEqual([
+      { shot: null, field: 'line.text', message: 'Line is empty' },
+    ]);
+  });
+
   test("applies the speaker rule against the shot's characters", () => {
     const edit = { action: 'Claire waits', line: { speaker: 'maya', text: 'Now.' } };
     expect(validateShotEdit(edit, target)).toEqual([

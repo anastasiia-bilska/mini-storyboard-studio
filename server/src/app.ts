@@ -1,6 +1,6 @@
 import Fastify from 'fastify';
 import { z } from 'zod';
-import { ShotSchema, parseDialogue, type Attempt } from '@studio/shared';
+import { parseDialogue, type Attempt } from '@studio/shared';
 import {
   approve,
   editShot,
@@ -18,13 +18,14 @@ const SceneBody = z.object({
   text: z.string().trim().min(1, 'Scene text is empty').max(20_000, 'Scene text is too long'),
 });
 const GenerateBody = z.object({
-  shotIds: z.array(z.string()),
+  shotIds: z.array(z.string()).max(100),
   mode: z.enum(['all', 'one', 'retry']),
 });
 const EditBody = z.object({
   baseVersion: z.int(),
-  action: z.string(),
-  line: ShotSchema.shape.line,
+  action: z.string().max(2_000),
+  // Not the model's schema: an empty line gets the readable message from validateShotEdit.
+  line: z.object({ speaker: z.string(), text: z.string().max(500) }).nullable(),
 });
 const ApproveBody = z.object({ takeId: z.string() });
 

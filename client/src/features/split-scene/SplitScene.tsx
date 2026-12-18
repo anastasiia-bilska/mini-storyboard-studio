@@ -34,7 +34,8 @@ export function SplitScene({ board, onSceneCreated, refresh }: Props) {
     setBusy(true);
     setError(null);
     try {
-      if (failed && text === scene.text) {
+      // The server stores the text trimmed, so compare trimmed (otherwise a trailing newline makes an orphan scene).
+      if (failed && text.trim() === scene.text) {
         await resplitScene(scene.id);
         clearDraft(draftKey);
         await refresh();

@@ -56,6 +56,13 @@ describe('ShotEditor', () => {
     expect(save().disabled).toBe(true);
   });
 
+  test('an empty line is explained under the field and blocks saving', () => {
+    render(<ShotEditor shot={shot} locked={false} refresh={vi.fn()} />);
+    type('Line', '');
+    expect(screen.getByText('Line is empty')).toBeTruthy();
+    expect(save().disabled).toBe(true);
+  });
+
   test('an empty action cannot be saved', () => {
     render(<ShotEditor shot={shot} locked={false} refresh={vi.fn()} />);
     type('Action', '  ');

@@ -37,6 +37,16 @@ const doneTake = (version = 1) => {
 const edit = (over = {}) => ({ baseVersion: 1, action: SHOT.action, line: SHOT.line, ...over });
 const view = () => getSnapshot(db, sceneId, true).shots[0];
 
+describe('database', () => {
+  test('a shot of an unknown scene is refused (foreign keys are enforced)', () => {
+    expect(() =>
+      db.insertShots('no-such-scene', [
+        { n: 1, duration: 3, characters: [], extras: [], action: 'a', line: null },
+      ]),
+    ).toThrow();
+  });
+});
+
 describe('editShot', () => {
   test('is refused while the shot has a queued take; shot unchanged', () => {
     db.insertTake(shotId, 1, 2000);

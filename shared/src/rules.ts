@@ -53,5 +53,8 @@ export function validateShotEdit(
   edit: { action: string; line: LlmShot['line'] },
   shot: { duration: number; characters: string[] },
 ): Issue[] {
+  // The schema also rejects an empty line, but with a message meant for the model, not for Anya.
+  if (edit.line && !edit.line.text.trim())
+    return [{ shot: null, field: 'line.text', message: 'Line is empty' }];
   return lineIssues(edit.line, shot.duration, shot.characters, null);
 }
