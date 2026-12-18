@@ -1,0 +1,28 @@
+{
+  "name": "mini-storyboard-studio",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "shared",
+    "server",
+    "client"
+  ],
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n server,client -c blue,magenta \"npm run dev -w @studio/server\" \"npm run dev -w @studio/client\"",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "smoke:llm": "tsx server/scripts/smoke-llm.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@testing-library/react": "^16.3.3",
+    "concurrently": "^10.1.0",
+    "jsdom": "^31.3.0",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
