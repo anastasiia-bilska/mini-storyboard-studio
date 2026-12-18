@@ -1,4 +1,6 @@
-import type { Character } from '@studio/shared';
+import { createHash } from 'node:crypto';
+import { CHARACTERS, type Character } from '@studio/shared';
+import { RESPONSE_SCHEMA } from './gemini';
 
 export function buildSystemPrompt(characters: Character[]): string {
   return `You split a TV series scene into shots for AI image generation.
@@ -26,3 +28,16 @@ export const buildScenePrompt = (sceneText: string) => `Scene:\n\n${sceneText}`;
 
 export const buildCorrectionPrompt = (errors: string[]) =>
   `Your answer failed the checks:\n${errors.map((error) => `- ${error}`).join('\n')}\n\nFix these problems and return the full corrected list of shots.`;
+
+/**
+ * Short hash of the prompt templates and the response schema the model gets, stored with every split so stats and evals can compare
+ * prompt changes (ADR-033). Rendered with the seeded characters: a different character list is
+ * data, not a new prompt.
+ */
+export const PROMPT_VERSION = createHash('sha256')
+  .update(buildSystemPrompt(CHARACTERS))
+  .update(buildScenePrompt(''))
+  .update(buildCorrectionPrompt(['']))
+  .update(JSON.stringify(RESPONSE_SCHEMA))
+  .digest('hex')
+  .slice(0, 8);

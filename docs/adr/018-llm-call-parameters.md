@@ -8,6 +8,8 @@ deciders: anastasiia-bilska
 
 Refines ADR-013 (Gemini as the first provider).
 
+Partially superseded by [ADR-033](033-llm-split-stats-and-eval.md): `npm run eval:llm` (six scenes, three runs each) replaces `smoke:llm`.
+
 ## Context and Problem Statement
 
 Splitting a scene takes up to three calls (ADR-014). We need: as few format errors as possible, so attempts are spent on substance; a controlled wait time; no extra dependencies; honest quality numbers from real runs. Free tier limits of `gemini-3.5-flash-lite`, according to third-party sources, are ~15 requests/min, ~250K tokens/min, ~500 requests/day; Google does not publish them officially, limits are per project and reset at midnight Pacific time.

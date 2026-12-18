@@ -6,6 +6,8 @@ deciders: anastasiia-bilska
 
 # ADR-023: A short message to the contact at submission, details in the README
 
+The `smoke:llm` result below now comes from `npm run eval:llm` ([ADR-033](033-llm-split-stats-and-eval.md)).
+
 ## Context and Problem Statement
 
 There are no new questions for the contact (working notes (not in the repository), "Contact's answers"), so at submission we send a single message. The contact asked to show "which attempt it worked on and what the problem was". The risk of a long message: it duplicates the README, drifts from it, and reads worse in a messenger.

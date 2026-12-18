@@ -4,7 +4,7 @@ import { buildApp } from './app';
 import { openDb } from './db';
 import { recover, recoverSplits } from './generation/recovery';
 import { defaultDecide, startGeneration } from './generation/simulator';
-import { createGeminiClient } from './llm/gemini';
+import { createGeminiClient, type LlmClient } from './llm/gemini';
 import { testModeDecide, testModeLlm } from './test-mode';
 
 // `npm run dev -w` starts us in server/, so .env and DB_PATH are resolved from the repo root.
@@ -21,14 +21,16 @@ const db = openDb(resolve(ROOT, process.env.DB_PATH || 'data/studio.db'));
 
 recoverSplits(db);
 
-function pickLlm() {
+const model = e2e ? 'e2e-test-mode' : process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+
+function pickLlm(): LlmClient | null {
   if (e2e) return testModeLlm;
 
   const apiKey = process.env.GEMINI_API_KEY;
 
   if (!apiKey) return null;
 
-  return createGeminiClient({ apiKey, model: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite' });
+  return createGeminiClient({ apiKey, model });
 }
 
 const llm = pickLlm();
@@ -40,7 +42,7 @@ const generation = startGeneration(db, {
 
 recover(db, generation);
 
-const app = buildApp({ db, llm, generation });
+const app = buildApp({ db, llm, model, generation });
 const port = Number(process.env.PORT || 3001);
 
 await app.listen({ port });

@@ -6,6 +6,7 @@ import { EXAMPLE_SCENE, type BoardSnapshot } from '@studio/shared';
 import { buildApp } from './app';
 import { openDb, type Db } from './db';
 import type { LlmClient } from './llm/gemini';
+import { PROMPT_VERSION } from './llm/prompt';
 import { TEST_MODE_SHOTS } from './test-mode';
 
 const VALID = { text: JSON.stringify({ shots: TEST_MODE_SHOTS }), tokens: 812 };
@@ -27,7 +28,12 @@ const llm: LlmClient = async () => {
 };
 
 const app = (withLlm = true) =>
-  buildApp({ db, llm: withLlm ? llm : null, generation: { enqueue: (id) => enqueued.push(id) } });
+  buildApp({
+    db,
+    llm: withLlm ? llm : null,
+    model: 'test-model',
+    generation: { enqueue: (id) => enqueued.push(id) },
+  });
 
 beforeEach(() => {
   path = join(mkdtempSync(join(tmpdir(), 'studio-')), 'app.db');
@@ -68,6 +74,33 @@ async function splitScene(server: ReturnType<typeof app>) {
 }
 
 describe('scenes', () => {
+  test('a split keeps its model and prompt version; outcomes count shots edited since (ADR-033)', async () => {
+    const server = app();
+    const [firstShot] = (await splitScene(server)).shots;
+
+    db.updateShot(firstShot.id, { action: 'Edited by Anya', line: null, version: 2 });
+    answers.push(INVALID, INVALID, INVALID);
+    await splitScene(server);
+
+    const outcomes = db.listSplitOutcomes();
+
+    expect(outcomes).toHaveLength(2);
+
+    expect(outcomes).toContainEqual(
+      expect.objectContaining({
+        status: 'done',
+        model: 'test-model',
+        promptVersion: PROMPT_VERSION,
+        shots: 9,
+        editedShots: 1,
+      }),
+    );
+
+    expect(outcomes).toContainEqual(
+      expect.objectContaining({ status: 'failed', failure: 'Validation failed', shots: 0 }),
+    );
+  });
+
   test('a speaker missing from the database does not block the split: the check is skipped with that reason (ADR-028)', async () => {
     const server = app();
 

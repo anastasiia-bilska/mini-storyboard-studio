@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { countWords, maxWords, validateShotEdit, validateShots } from './rules';
+import { countWords, issueRule, maxWords, validateShotEdit, validateShots } from './rules';
 import type { LlmShot } from './schema';
 
 const IDS = ['maya', 'claire'];
@@ -116,4 +116,20 @@ describe('validateShotEdit', () => {
       },
     ]);
   });
+});
+
+describe('issueRule', () => {
+  test.each([
+    ['Response is not valid JSON', 'json'],
+    ['Shot 1: action: Too small', 'schema'],
+    ['response: Invalid input', 'schema'],
+    ['Shot 3: Duration 8 s; allowed 2–6', 'duration'],
+    ['Shot 4: Unknown character "bob"', 'characters'],
+    ['Shot 6: 18 words; maximum 15', 'words'],
+    ['Shot 2: Speaker "maya" is not in this shot\'s characters', 'speaker'],
+    [
+      'Dialogue differs from the scene starting at word 3 (maya): expected "a", got "b"',
+      'dialogue',
+    ],
+  ])('%s → %s', (error, rule) => expect(issueRule(error)).toBe(rule));
 });

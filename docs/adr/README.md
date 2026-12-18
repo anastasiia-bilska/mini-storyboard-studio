@@ -38,5 +38,6 @@ Each agreed decision is a separate ADR (MADR, minimal). Statuses: `Proposed`, `A
 | [030](030-scene-preview.md) | Scene preview: a shot-by-shot view of the scene by shot duration | Accepted | 2026-12-18 |
 | [031](031-approve-takes-before-edit.md) | A take from before an edit can be approved; it shows its own text (partially supersedes 016) | Accepted | 2026-12-18 |
 | [032](032-toasts-bottom-right.md) | Notifications go in the bottom right corner; Activity is the news of the open scene | Accepted | 2026-12-18 |
+| [033](033-llm-split-stats-and-eval.md) | Split analytics from stored attempts and an eval set of scenes (partially supersedes 005, 018) | Accepted | 2026-12-18 |
 
 ADRs 012–016 were recorded from the outcome of decisions made in previous sessions. Check them against the list in `docs/backlog.md` from the previous session: if it has different numbers or decisions that are missing here, reconcile them.
