@@ -25,7 +25,7 @@ export type SplitRecord = {
   dialogueCheck?: 'ok' | 'skipped'; // level 1 (ADR-017)
 };
 
-export type Shot = LlmShot & {
+export type Shot = Omit<LlmShot, 'title' | 'shot_type' | 'setting'> & {
   id: string;
   sceneId: string;
   version: number;

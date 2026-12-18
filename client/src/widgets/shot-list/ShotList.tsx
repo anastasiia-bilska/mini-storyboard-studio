@@ -1,6 +1,6 @@
 import { Chip, List, ListItem, ListItemButton, Stack, Typography } from '@mui/material';
 import type { ShotView } from '@studio/shared';
-import { ShotStatusText } from '../../entities/shot';
+import { ShotStatusText, shotTitle } from '../../entities/shot';
 import { TakeThumb } from '../../entities/take';
 
 type Props = {
@@ -30,6 +30,9 @@ export function ShotList({ shots, selectedId, onSelect }: Props) {
               <Typography component="span" variant="body2" color="text.secondary">
                 {`${shot.duration} s · `}
                 <ShotStatusText shot={shot} />
+              </Typography>{' '}
+              <Typography component="span" variant="body2" noWrap>
+                {shotTitle(shot)}
               </Typography>
             </Stack>
             {shot.approvedTakeId && <Chip label="Approved" size="small" color="success" />}

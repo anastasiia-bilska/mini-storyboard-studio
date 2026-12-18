@@ -92,6 +92,16 @@ describe('splitScene', () => {
     expect(calls).toHaveLength(1);
   });
 
+  test('an invalid optional field is dropped: no issue, no correction attempt', async () => {
+    const { llm, calls } = fakeLlm([reply([{ ...SHOT, shot_type: 'drone' }])]);
+    const result = await run(llm);
+
+    expect(result.ok).toBe(true);
+    expect(result.attempts).toHaveLength(1);
+    expect(result.attempts[0].errors).toEqual([]);
+    expect(calls).toHaveLength(1);
+  });
+
   describe('dialogue check (ADR-017)', () => {
     const SCENE = "CLAIRE: You weren't supposed to find out like this.";
     const SHORTENED = reply([

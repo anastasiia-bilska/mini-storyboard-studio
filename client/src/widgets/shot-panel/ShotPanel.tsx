@@ -29,6 +29,7 @@ export function ShotPanel({ shot, refresh }: Props) {
       <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', mb: 2 }}>
         <Typography variant="h5" component="h2">{`Shot ${shot.n}`}</Typography>
         <Chip label={`${shot.duration} s`} size="small" />
+        {shot.shotType && <Chip label={shot.shotType.replace('_', ' ')} size="small" />}
       </Stack>
       <Box sx={{ display: 'grid', gridTemplateColumns: '260px 1fr', gap: 3 }}>
         <Stack spacing={1.5}>

@@ -53,3 +53,20 @@ test('every row has a thumbnail slot: the approved image, or a placeholder', () 
   expect(slots[1].querySelector('img')).toBeNull();
   expect(container.querySelectorAll('img')).toHaveLength(1);
 });
+
+test('the row shows the model title, or the first words of the action', () => {
+  render(
+    <ShotList
+      shots={[
+        makeShot({ id: 'a', n: 1, title: 'Maya waits', action: 'Maya waits at a corner table' }),
+        makeShot({ id: 'b', n: 2, title: null, action: 'Claire arrives out of breath, sits' }),
+      ]}
+      selectedId="a"
+      onSelect={vi.fn()}
+    />,
+  );
+  const rows = screen.getAllByRole('listitem');
+  expect(within(rows[0]).getByText('Maya waits')).toBeTruthy();
+  expect(within(rows[1]).getByText('Claire arrives out of')).toBeTruthy();
+  expect(within(rows[1]).getByText('Shot 2')).toBeTruthy();
+});

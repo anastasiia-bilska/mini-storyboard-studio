@@ -5,6 +5,7 @@ Paste a scene, let an LLM split it into shots, generate takes for every shot, ed
 - **Split:** Gemini turns the scene text into shots. The answer is validated against the assignment's rules; if it is wrong, the model gets the full list of problems and tries again (1 call + up to 2 corrections). If the scene uses the `NAME: text` dialogue format, the model's lines must also match the scene word for word, in order and per speaker ([ADR-017](docs/adr/017-scene-format-dialogue-check.md)).
 - **Generate:** image generation is **simulated** as the assignment describes: 5–20 s per take, about one in five fails, at most three run at once, the rest wait in a queue. Frames are placeholders from `picsum.photos`, so they need internet access.
 - **Shot list:** every row has a 9:16 thumbnail (the approved take, else the latest finished one, else a placeholder tinted by status) ([ADR-008](docs/adr/008-list-and-panel-layout.md)). The header has `Generate all (N)` for shots without a take of their current version and `Retry failed (N)` for shots whose current take failed; a shot edited after a failed take counts for the first button, not the second ([ADR-027](docs/adr/027-status-from-current-version-takes.md)).
+- **Optional shot fields:** the model may also return `title`, `shot_type` (`wide`, `medium`, `close_up`, `insert`) and `setting` ([ADR-006](docs/adr/006-llm-shot-contract.md)). A wrong value is dropped silently and never costs a correction attempt. The list shows the title (or the first four words of the action), the panel shows the shot type and the setting; the prompt asks the model to update the setting after a time jump such as `LATER`.
 - **Edit and approve:** a shot cannot be edited while one of its takes is queued or generating. A take made before an edit is marked `Before edit` and cannot be approved.
 
 ## Requirements
@@ -87,7 +88,6 @@ Not run yet: no API key was available while writing this. Run `npm run smoke:llm
 Left out for time; each item has a decision record in [`docs/adr`](docs/adr/README.md).
 
 - The dialogue check covers only the `NAME: text` format; screenplay formats with the name on its own line (Fountain, Final Draft) are split without it.
-- Shot `title`, `shot_type` and `setting` from the model ([ADR-006](docs/adr/006-llm-shot-contract.md)).
 - Unsaved drafts in `localStorage` ([ADR-004](docs/adr/004-drafts-in-localstorage.md)). Today an unsaved edit is lost when another shot is selected or the page is reloaded, and so is the scene text.
 - Scene switcher ([ADR-010](docs/adr/010-minimal-scene-switcher.md)). Today the board shows the most recent scene.
 - Image prompt panel and "Remove approval".

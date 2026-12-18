@@ -71,3 +71,8 @@ test('choosing another take in the strip changes the preview', () => {
     'https://img.test/a.png',
   );
 });
+
+test('shows the shot type next to the duration', () => {
+  panel(makeShot({ shotType: 'close_up' }));
+  expect(screen.getByText('close up')).toBeTruthy();
+});

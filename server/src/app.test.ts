@@ -82,6 +82,26 @@ describe('scenes', () => {
     expect(done.scene?.split).toMatchObject({ status: 'done', dialogueCheck: 'ok' });
   });
 
+  test('title, shot type and setting from the model are stored and shown', async () => {
+    answers.push({
+      text: JSON.stringify({
+        shots: TEST_MODE_SHOTS.map((s, i) =>
+          i === 0
+            ? { ...s, title: 'Maya waits', shot_type: 'wide', setting: 'Rooftop, evening' }
+            : s,
+        ),
+      }),
+      tokens: 1,
+    });
+    const [first, second] = (await splitScene(app())).shots;
+    expect(first).toMatchObject({
+      title: 'Maya waits',
+      shotType: 'wide',
+      setting: 'Rooftop, evening',
+    });
+    expect(second).toMatchObject({ title: null, shotType: null, setting: null });
+  });
+
   test('a scene without NAME: lines is split with the check skipped', async () => {
     expect((await splitScene(app())).scene?.split).toMatchObject({
       status: 'done',
