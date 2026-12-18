@@ -4,46 +4,46 @@ date: 2026-12-17
 deciders: anastasiia-bilska
 ---
 
-# ADR-024: Приватний репозиторій на `anastasiia-bilska` під час роботи, публічний при здачі
+# ADR-024: A private repository on `anastasiia-bilska` during the work, public at submission
 
-## Контекст і проблема
+## Context and Problem Statement
 
-ТЗ дозволяє здати «GitHub репо — публічне або з доступом для нашої команди». Коміти й push робимо лише з особистого акаунту `anastasiia-bilska`. GitHub-логіни рецензентів невідомі.
+The assignment allows submitting "a GitHub repo — public or with access for our team". Commits and pushes are made only from the personal account `anastasiia-bilska`. The reviewers' GitHub logins are unknown.
 
-## Чинники рішення
+## Decision Drivers
 
-- Не потребувати додаткового листування з контактом.
-- Не показувати незавершену роботу всім протягом трьох днів.
-- Рецензент має відкрити посилання без додаткових дій.
+- No extra back-and-forth with the contact.
+- Do not show unfinished work to everyone for three days.
+- The reviewer must be able to open the link without extra steps.
 
-## Розглянуті варіанти
+## Considered Options
 
-1. **Приватний під час роботи, публічний при здачі.**
-2. **Публічний з першого коміту.** Незавершена робота відкрита всім.
-3. **Приватний з доступом для команди.** Потрібні логіни рецензентів, тобто ще одне повідомлення й очікування відповіді; новий рецензент залишиться без доступу.
+1. **Private during the work, public at submission.**
+2. **Public from the first commit.** Unfinished work is open to everyone.
+3. **Private with access for the team.** Needs the reviewers' logins, which means one more message and waiting for a reply; a new reviewer would be left without access.
 
-## Рішення
+## Decision Outcome
 
-**Обрано варіант 1.** Він нічого не коштує й не потребує листування.
+**Chosen option: 1.** It costs nothing and needs no back-and-forth.
 
-- Репозиторій створюється приватним на `anastasiia-bilska`.
-- Перед першим комітом і кожним push перевіряємо дві речі:
-  - Git author (`git config user.name` / `user.email`);
-  - фактичний акаунт автентифікації (`gh auth status` або remote URL).
+- The repository is created as private on `anastasiia-bilska`.
+- Before the first commit and before every push we check two things:
+  - the Git author (`git config user.name` / `user.email`);
+  - the actual authenticated account (`gh auth status` or the remote URL).
 
-  Якщо однозначно визначити не вдалося — зупиняємося.
-- У чекліст здачі входить:
-  - зробити репозиторій публічним;
-  - перевірити, що посилання відкривається у вікні інкогніто;
-  - перевірити, що в історії немає `.env` і ключів;
-  - лише після цього надіслати повідомлення (ADR-023).
+  If this cannot be determined unambiguously, we stop.
+- The submission checklist includes:
+  - make the repository public;
+  - check that the link opens in an incognito window;
+  - check that the history has no `.env` and no keys;
+  - only after that, send the message (ADR-023).
 
-## Наслідки
+## Consequences
 
-- Добре: жодних логінів і листування; до здачі роботу ніхто не бачить.
-- Погано: якщо забути зробити репозиторій публічним, рецензент отримає 404 — це закриває пункт чекліста.
-- Переглянути, коли: контакт попросить доступ до здачі або вкаже конкретні логіни.
+- Good: no logins and no back-and-forth; nobody sees the work before submission.
+- Bad: if we forget to make the repository public, the reviewer gets a 404; the checklist item covers this.
+- Revisit when: the contact asks for access before submission or names specific logins.
 
-## Посилання
+## More Information
 
-- ADR-023; правила Git у робочі нотатки (не в репозиторії); ТЗ, розділ «Що треба здати».
+- ADR-023; Git rules in the working notes (not in the repository); the assignment, section "What to submit".

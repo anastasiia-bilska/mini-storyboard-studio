@@ -4,47 +4,47 @@ date: 2026-12-17
 deciders: anastasiia-bilska
 ---
 
-# ADR-023: Коротке повідомлення контакту при здачі, подробиці — у README
+# ADR-023: A short message to the contact at submission, details in the README
 
-## Контекст і проблема
+## Context and Problem Statement
 
-Нових питань до контакту немає (робочі нотатки (не в репозиторії), «Відповіді контакту»), тому під час здачі надсилаємо одне повідомлення. Контакт просив показати, «з якої спроби вийшло і в чому була проблема». Ризик довгого повідомлення — воно дублює README, розходиться з ним і гірше читається в месенджері.
+There are no new questions for the contact (working notes (not in the repository), "Contact's answers"), so at submission we send a single message. The contact asked to show "which attempt it worked on and what the problem was". The risk of a long message: it duplicates the README, drifts from it, and reads worse in a messenger.
 
-## Чинники рішення
+## Decision Drivers
 
-- Рецензент за пів хвилини розуміє, що дивитися і що свідомо пропущено.
-- Одне джерело правди — README.
-- Відповісти на прохання контакту про спроби.
+- In half a minute the reviewer understands what to look at and what was left out on purpose.
+- One source of truth: the README.
+- Answer the contact's request about attempts.
 
-## Розглянуті варіанти
+## Considered Options
 
-1. **Коротке повідомлення, решта в README.**
-2. **Детальне повідомлення з архітектурою й рішеннями.** Дублює README.
-3. **Лише посилання на репозиторій.** Рецензент не знає, на що звернути увагу.
+1. **A short message, the rest in the README.**
+2. **A detailed message with architecture and decisions.** Duplicates the README.
+3. **Only a link to the repository.** The reviewer does not know what to pay attention to.
 
-## Рішення
+## Decision Outcome
 
-**Обрано варіант 1.**
+**Chosen option: 1.**
 
-Повідомлення містить:
+The message contains:
 
-- посилання на репозиторій і Loom (ADR-022);
-- одну команду запуску;
-- 2–3 рядки «що свідомо не зроблено» з посиланням на розділ README;
-- результат `npm run smoke:llm` одним рядком (скільки успішних і з яких спроб, ADR-019);
-- витрачений час.
+- links to the repository and the Loom (ADR-022);
+- one command to run it;
+- 2–3 lines on "what was left out on purpose" with a link to the README section;
+- the result of `npm run smoke:llm` in one line (how many succeeded and on which attempts, ADR-019);
+- the time spent.
 
-Як працюємо:
+How we work:
 
-- Пишемо повідомлення останнім кроком, після Loom, бо результат `smoke:llm` і час відомі лише тоді.
-- Асистент готує чернетку, надсилає її користувачка.
+- We write the message as the last step, after the Loom, because the `smoke:llm` result and the time are only known then.
+- The assistant prepares a draft; the author sends it.
 
-## Наслідки
+## Consequences
 
-- Добре: коротко, без розбіжностей з README; прохання контакту про спроби закрите.
-- Погано: подробиці рецензент шукає в README.
-- Переглянути, коли: контакт попросить інший формат здачі.
+- Good: short, no drift from the README; the contact's request about attempts is covered.
+- Bad: the reviewer looks for details in the README.
+- Revisit when: the contact asks for a different submission format.
 
-## Посилання
+## More Information
 
-- ADR-019, ADR-020, ADR-022; робочі нотатки (не в репозиторії).
+- ADR-019, ADR-020, ADR-022; working notes (not in the repository).

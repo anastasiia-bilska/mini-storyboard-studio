@@ -1,91 +1,91 @@
-# Mini Storyboard Studio — план реалізації
+# Mini Storyboard Studio — implementation plan
 
-> **Для агентів:** обов'язковий підскіл — superpowers:subagent-driven-development (рекомендовано) або superpowers:executing-plans. Кроки позначено чекбоксами (`- [ ]`).
+> **For agents:** required sub-skill — superpowers:subagent-driven-development (recommended) or superpowers:executing-plans. Steps are marked with checkboxes (`- [ ]`).
 
-**Мета:** інструмент, у якому Аня вставляє сцену, отримує перевірений LLM-список шотів, генерує кадри через симулятор з чергою на 3 слоти й апрувить найкращі дублі на одній дошці.
+**Goal:** a tool where Anya pastes a scene, gets a validated LLM shot list, generates frames through a simulator with a 3-slot queue, and approves the best takes on one board.
 
-**Архітектура:** npm workspaces `shared` / `server` / `client`.
-- `shared` — Zod-схеми, правила й чисті функції без I/O.
-- `server` — Fastify. Сервіси: розбиття через LLM з циклом 1+2, пул генерацій з відновленням. Увесь доступ до SQLite іде через `db.ts`.
-- `client` — React + Vite + MUI (лише темна тема). Опитує `GET /api/board` і надсилає команди через HTTP.
+**Architecture:** npm workspaces `shared` / `server` / `client`.
+- `shared` — Zod schemas, rules and pure functions with no I/O.
+- `server` — Fastify. Services: LLM split with a 1+2 loop, a generation pool with recovery. All SQLite access goes through `db.ts`.
+- `client` — React + Vite + MUI (dark theme only). Polls `GET /api/board` and sends commands over HTTP.
 
-**Стек:** TypeScript, Node ≥ 22.13 (рекомендовано 24), Fastify, Zod 4, `node:sqlite`, React, Vite, `@mui/material`, Vitest, React Testing Library, Playwright, `tsx`, `concurrently`.
+**Stack:** TypeScript, Node ≥ 22.13 (24 recommended), Fastify, Zod 4, `node:sqlite`, React, Vite, `@mui/material`, Vitest, React Testing Library, Playwright, `tsx`, `concurrently`.
 
-**Специфікація:** ТЗ (PDF), `docs/adr/` (ADR 002–025; порядок — ADR-020), `docs/design-review.md`. Якщо робочі нотатки розходяться з ADR, правильним вважаємо ADR.
+**Spec:** the assignment (PDF), `docs/adr/` (ADR 002–025; order — ADR-020), `docs/design-review.md`. If the working notes disagree with an ADR, the ADR wins.
 
-## Глобальні обмеження
+## Global constraints
 
-- `npm install && npm run dev` на чистій теці стартує без помилок. Playwright не завантажує браузери під час `postinstall`.
+- `npm install && npm run dev` in a clean folder starts with no errors. Playwright does not download browsers during `postinstall`.
 - `engines: { "node": ">=22.13" }`, `.nvmrc`: `24`, `.npmrc`: `engine-strict=true` (ADR-011, ADR-025).
-- Ключ LLM живе лише в серверному `.env`. У браузер, відповіді API й логи він не потрапляє.
-- TDD: спершу тест падає саме через відсутню поведінку (Red), потім мінімальна реалізація (Green). Якщо тест одразу зелений, з'ясувати чому.
-- `random`, `sleep`, клієнт LLM і `fetch` передаються залежностями. Глобальні фейкові таймери не використовуємо.
-- Інтерфейс англійською, лише темна тема MUI (`palette.mode: 'dark'`), ширина від 1280 px.
-- Нові залежності — лише ті, що вказані в задачах. Перед встановленням перевірити походження кожної: вимога користувачки — жодних російських зв'язків. Сумнів → зупинитися й спитати.
-- Комітимо після кожної задачі. Перед **кожним** комітом виконати:
+- The LLM key lives only in the server `.env`. It never reaches the browser, API responses or logs.
+- TDD: first the test fails precisely because the behavior is missing (Red), then the minimal implementation (Green). If a test is green right away, find out why.
+- `random`, `sleep`, the LLM client and `fetch` are passed in as dependencies. No global fake timers.
+- UI in English, MUI dark theme only (`palette.mode: 'dark'`), width from 1280 px.
+- New dependencies — only those named in the tasks. Before installing, check the origin of each one: the author's requirement is no Russian ties. In doubt → stop and ask.
+- Commit after each task. Before **every** commit, run:
   ```bash
   git config user.email
   printf 'protocol=https\nhost=github.com\n\n' | git credential fill | grep '^username='
   ```
-  Обидва значення мають збігатися з особистими з робочих нотаток. Інакше або в разі неоднозначності — стоп. Без явної згоди користувачки ніяких `git push` і `gh repo create`.
-- Текстів «Рішення і компроміси» і `AGENT_LOG.md` асистент не пише. Коли користувачка його виправляє, він нагадує внести запис в AGENT_LOG (ADR-021).
-- Все, що нижче межі відсікання й не встигли, перелічуємо в README як «not implemented (time)» з посиланням на ADR (ADR-020).
+  Both values must match the personal ones from the working notes. Otherwise, or if anything is ambiguous — stop. No `git push` and no `gh repo create` without the author's explicit consent.
+- The assistant does not write the "Decisions and trade-offs" text or `AGENT_LOG.md`. When the author corrects it, it reminds her to add an entry to AGENT_LOG (ADR-021).
+- Everything below the cutoff that we did not get to is listed in the README as "not implemented (time)" with a link to the ADR (ADR-020).
 
-## Фокус рев'ю
+## Review focus
 
-Випадки, які найімовірніше вкусять і які легко залишити без тесту. Кожен закріплено тестом у задачі, якій належить відповідний код:
+The cases most likely to bite and easiest to leave without a test. Each is pinned by a test in the task that owns the relevant code:
 
-1. Подвійне натискання «Generate all» не створює зайвих дублів → Задача 7.
-2. Сервер перезапускається посеред генерації: `generating` → `error` «Interrupted by server restart», `queued` відновлюються в порядку черги → Задача 6.
-3. Таймаут або мережевий збій LLM не рахується як спроба виправлення й не повторюється автоматично → Задача 5.
-4. Правка шота з `queued`-дублем → 409. Перевірка йде в тій самій транзакції, що й запис → Задача 4.
-5. Апрув `done`-дубля старої версії шота відхиляється. Збереження без фактичних змін не підвищує версію → Задача 4.
+1. A double click on "Generate all" does not create extra takes → Task 7.
+2. The server restarts mid-generation: `generating` → `error` "Interrupted by server restart", `queued` are recovered in queue order → Task 6.
+3. An LLM timeout or network failure does not count as a correction attempt and is not retried automatically → Task 5.
+4. Editing a shot with a `queued` take → 409. The check runs in the same transaction as the write → Task 4.
+5. Approving a `done` take of an old shot version is rejected. Saving with no actual changes does not bump the version → Task 4.
 
 ---
 
-## Рівень 0 — вимоги ТЗ (~6 год)
+## Tier 0 — assignment requirements (~6 h)
 
-### Задача 1: Каркас монорепо (~30 хв)
+### Task 1: Monorepo scaffold (~30 min)
 
-**Файли:**
-- Створити: `package.json`, `.npmrc`, `.nvmrc`, `.gitignore` (доповнити), `.env.example`, `tsconfig.base.json`, `vitest.config.ts`
-- Створити: `shared/package.json`, `shared/src/index.ts`, `server/package.json`, `server/src/index.ts`, `client/package.json`, `client/vite.config.ts`, `client/index.html`, `client/src/main.tsx`
+**Files:**
+- Create: `package.json`, `.npmrc`, `.nvmrc`, `.gitignore` (extend), `.env.example`, `tsconfig.base.json`, `vitest.config.ts`
+- Create: `shared/package.json`, `shared/src/index.ts`, `server/package.json`, `server/src/index.ts`, `client/package.json`, `client/vite.config.ts`, `client/index.html`, `client/src/main.tsx`
 
-**Інтерфейси:**
-- Пакети: `@studio/shared`, `@studio/server`, `@studio/client`.
-- Кореневі скрипти:
-  - `dev` — `concurrently` з `server` (`tsx watch src/index.ts`) і `client` (`vite`);
+**Interfaces:**
+- Packages: `@studio/shared`, `@studio/server`, `@studio/client`.
+- Root scripts:
+  - `dev` — `concurrently` with `server` (`tsx watch src/index.ts`) and `client` (`vite`);
   - `test` — `vitest run`;
   - `test:e2e` — `playwright test`;
   - `smoke:llm` — `tsx server/scripts/smoke-llm.ts`.
-- Сервер слухає `PORT` (за замовчуванням `3001`). Vite проксує `/api` → `http://localhost:3001`.
-- `.env` лежить у корені репозиторію. Сервер читає його через `process.loadEnvFile` і не падає, якщо файлу немає.
+- The server listens on `PORT` (default `3001`). Vite proxies `/api` → `http://localhost:3001`.
+- `.env` lives in the repository root. The server reads it via `process.loadEnvFile` and does not crash if the file is missing.
 - `.env.example`: `GEMINI_API_KEY=`, `GEMINI_MODEL=gemini-3.5-flash-lite`, `DB_PATH=data/studio.db`, `PORT=3001`.
 - `.gitignore`: `node_modules/`, `.env`, `data/`, `dist/`, `test-results/`, `playwright-report/`.
-- Vitest: три проєкти. `client` — у середовищі `jsdom`.
+- Vitest: three projects. `client` runs in the `jsdom` environment.
 
-- [ ] **Крок 1:** Перевірити походження залежностей: `fastify`, `zod`, `react`, `react-dom`, `vite`, `@vitejs/plugin-react`, `@mui/material`, `@emotion/react`, `@emotion/styled`, `typescript`, `tsx`, `concurrently`, `vitest`, `jsdom`, `@testing-library/react`, `@playwright/test`. Результат — список «ок / сумнів» для користувачки; за сумніву — стоп.
-- [ ] **Крок 2:** Створити файли каркаса й один тест-заглушку в `shared/src/index.test.ts`: `expect(1).toBe(1)`.
-- [ ] **Крок 3:** Запустити `npm install && npm test`. Очікування: 1 passed.
-- [ ] **Крок 4:** Запустити `npm run dev`. Очікування: Vite віддає порожню сторінку з темним фоном, сервер слухає 3001, в обох процесах немає помилок.
-- [ ] **Крок 5 (користувачка):** Створити `AGENT_LOG.md` і внести помилки асистента з сесії допиту рішень (ADR-021).
-- [ ] **Крок 6:** Перевірити ідентичність (див. «Глобальні обмеження») і зробити коміт `chore: scaffold npm workspaces`.
+- [ ] **Step 1:** Check the origin of the dependencies: `fastify`, `zod`, `react`, `react-dom`, `vite`, `@vitejs/plugin-react`, `@mui/material`, `@emotion/react`, `@emotion/styled`, `typescript`, `tsx`, `concurrently`, `vitest`, `jsdom`, `@testing-library/react`, `@playwright/test`. The result is an "ok / doubt" list for the author; on any doubt — stop.
+- [ ] **Step 2:** Create the scaffold files and one placeholder test in `shared/src/index.test.ts`: `expect(1).toBe(1)`.
+- [ ] **Step 3:** Run `npm install && npm test`. Expected: 1 passed.
+- [ ] **Step 4:** Run `npm run dev`. Expected: Vite serves an empty page with a dark background, the server listens on 3001, no errors in either process.
+- [ ] **Step 5 (the author):** Create `AGENT_LOG.md` and record the assistant's mistakes from the decision-grilling session (ADR-021).
+- [ ] **Step 6:** Check identity (see "Global constraints") and commit `chore: scaffold npm workspaces`.
 
-### Задача 2: Приймальний E2E (Red) (~25 хв)
+### Task 2: Acceptance E2E (Red) (~25 min)
 
-**Файли:**
-- Створити: `playwright.config.ts`, `e2e/global-setup.ts`, `e2e/storyboard.spec.ts`
+**Files:**
+- Create: `playwright.config.ts`, `e2e/global-setup.ts`, `e2e/storyboard.spec.ts`
 
-**Інтерфейси:**
-- `webServer`: команда `npm run dev`, env `STUDIO_TEST_MODE=e2e`, `DB_PATH=data/e2e.db`, `reuseExistingServer: false`.
-- `globalSetup` видаляє `data/e2e.db` через `fs.rm(..., { force: true })`.
-- Тестовий режим сервера реалізується в Задачі 7:
-  - LLM-заміна повертає фіксовані 9 валідних шотів;
-  - затримка симулятора 50–200 мс;
-  - падає **перший дубль шотів 2 і 5**, усі наступні дублі успішні.
-- Браузер: `npx playwright install chromium`. У `postinstall` це не додаємо, лише описуємо в README.
+**Interfaces:**
+- `webServer`: command `npm run dev`, env `STUDIO_TEST_MODE=e2e`, `DB_PATH=data/e2e.db`, `reuseExistingServer: false`.
+- `globalSetup` deletes `data/e2e.db` via `fs.rm(..., { force: true })`.
+- The server test mode is implemented in Task 7:
+  - the LLM stand-in returns 9 fixed valid shots;
+  - simulator delay 50–200 ms;
+  - **the first take of shots 2 and 5** fails, all later takes succeed.
+- Browser: `npx playwright install chromium`. We do not add this to `postinstall`, only describe it in the README.
 
-- [ ] **Крок 1: Написати тест** `Anya goes from scene to all shots approved`. Селектори — лише за ролями й підписами:
+- [ ] **Step 1: Write the test** `Anya goes from scene to all shots approved`. Selectors by role and label only:
   ```ts
   await page.goto('/');
   await page.getByLabel('Scene text').fill(SCENE_FROM_TZ);
@@ -93,22 +93,22 @@
   await expect(page.getByRole('listitem')).toHaveCount(9);
   await page.getByRole('button', { name: /Generate all/ }).click();
   await expect(page.getByText('Failed', { exact: true })).toHaveCount(2, { timeout: 15_000 });
-  // для Shot 2 і Shot 5: вибрати рядок → «Generate new take» → дочекатися Done
-  // для кожного з 9 шотів: вибрати рядок → «Approve»
+  // for Shot 2 and Shot 5: select the row → "Generate new take" → wait for Done
+  // for each of the 9 shots: select the row → "Approve"
   await expect(page.getByText('9 of 9 shots approved')).toBeVisible();
   await page.reload();
   await expect(page.getByText('9 of 9 shots approved')).toBeVisible();
   ```
-- [ ] **Крок 2:** Запустити `npm run test:e2e`. Очікування: FAIL на `getByLabel('Scene text')`, бо поля ще немає.
-- [ ] **Крок 3:** Коміт `test: add e2e acceptance scenario (red)` (з перевіркою ідентичності).
+- [ ] **Step 2:** Run `npm run test:e2e`. Expected: FAIL on `getByLabel('Scene text')`, because the field does not exist yet.
+- [ ] **Step 3:** Commit `test: add e2e acceptance scenario (red)` (with the identity check).
 
-### Задача 3: `shared` — схема, типи, правила (~30 хв)
+### Task 3: `shared` — schema, types, rules (~30 min)
 
-**Файли:**
-- Створити: `shared/src/schema.ts`, `shared/src/rules.ts`, `shared/src/types.ts`
-- Тести: `shared/src/rules.test.ts`, `shared/src/schema.test.ts`
+**Files:**
+- Create: `shared/src/schema.ts`, `shared/src/rules.ts`, `shared/src/types.ts`
+- Tests: `shared/src/rules.test.ts`, `shared/src/schema.test.ts`
 
-**Інтерфейси (джерело для всіх задач):**
+**Interfaces (source of truth for all tasks):**
 ```ts
 // schema.ts (Zod 4)
 ShotSchema = z.object({
@@ -123,7 +123,7 @@ LlmResponseSchema = z.object({ shots: z.array(ShotSchema).min(1) });
 type LlmShot = z.infer<typeof ShotSchema>;
 
 // rules.ts
-countWords(text: string): number                // split за пробільними символами; "weren't" = 1
+countWords(text: string): number                // split on whitespace; "weren't" = 1
 maxWords(duration: number): number               // Math.floor(duration * 2.5)
 type Issue = { shot: number | null; field: string; message: string };
 validateShots(shots: LlmShot[], characterIds: string[]): Issue[]
@@ -134,7 +134,7 @@ type TakeStatus = 'queued' | 'generating' | 'done' | 'error';
 type ShotStatus = 'not_started' | TakeStatus;
 type Take = { id: string; shotId: string; shotVersion: number; status: TakeStatus; imageUrl: string | null; error: string | null; queuedAt: number; startedAt: number | null; finishedAt: number | null };
 type Attempt = { n: number; errors: string[]; tokens: number | null; ms: number };
-type SplitRecord = { status: 'running' | 'done' | 'failed'; attempts: Attempt[]; failure: string | null; currentAttempt: number; dialogueCheck?: 'ok' | 'skipped' }; // dialogueCheck — з рівня 1
+type SplitRecord = { status: 'running' | 'done' | 'failed'; attempts: Attempt[]; failure: string | null; currentAttempt: number; dialogueCheck?: 'ok' | 'skipped' }; // dialogueCheck — from Tier 1
 type Shot = LlmShot & { id: string; sceneId: string; version: number; approvedTakeId: string | null; title: string | null; shotType: string | null; setting: string | null };
 type ShotView = Shot & { status: ShotStatus; takes: (Take & { beforeEdit: boolean })[] };
 type BoardSnapshot = {
@@ -146,69 +146,69 @@ type BoardSnapshot = {
   counts: { queued: number; generating: number; failed: number };
 };
 ```
-Тексти помилок фіксовані: `Duration ${d} s; allowed 2–6`, `Unknown character "${id}"`, `${w} words; maximum ${max}`, `Speaker "${id}" is not in this shot's characters`.
+Error texts are fixed: `Duration ${d} s; allowed 2–6`, `Unknown character "${id}"`, `${w} words; maximum ${max}`, `Speaker "${id}" is not in this shot's characters`.
 
-- [ ] **Крок 1: Тести** (`rules.test.ts`):
+- [ ] **Step 1: Tests** (`rules.test.ts`):
   - `countWords("You weren't supposed")` → `3`;
   - `maxWords(6)` → `15`, `maxWords(2)` → `5`;
-  - тривалість 1 і 7 дає issue з `field: 'duration'`; 2 і 6 — без issues;
-  - 6 с і 15 слів — ок; 16 слів — `16 words; maximum 15`;
-  - `characters: ['waiter']` → `Unknown character "waiter"`; `extras: ['waiter']` → ок;
-  - `line.speaker = 'maya'`, а `characters: ['claire']` → issue про мовця;
-  - `line: null` → ок.
+  - duration 1 and 7 gives an issue with `field: 'duration'`; 2 and 6 — no issues;
+  - 6 s and 15 words — ok; 16 words — `16 words; maximum 15`;
+  - `characters: ['waiter']` → `Unknown character "waiter"`; `extras: ['waiter']` → ok;
+  - `line.speaker = 'maya'` with `characters: ['claire']` → an issue about the speaker;
+  - `line: null` → ok.
 
-  `schema.test.ts`: відсутній `extras` → `[]`; `duration: "4"` → помилка розбору.
-- [ ] **Крок 2:** `npm test -- shared`. Очікування: FAIL (модулі відсутні).
-- [ ] **Крок 3:** Реалізувати за інтерфейсами. `validateShotEdit` використовує ті самі правила слів і мовця, без дослівності (ADR-006).
-- [ ] **Крок 4:** `npm test -- shared` → PASS.
-- [ ] **Крок 5:** Коміт `feat(shared): shot schema and validation rules`.
+  `schema.test.ts`: missing `extras` → `[]`; `duration: "4"` → parse error.
+- [ ] **Step 2:** `npm test -- shared`. Expected: FAIL (modules missing).
+- [ ] **Step 3:** Implement per the interfaces. `validateShotEdit` uses the same word and speaker rules, without the verbatim check (ADR-006).
+- [ ] **Step 4:** `npm test -- shared` → PASS.
+- [ ] **Step 5:** Commit `feat(shared): shot schema and validation rules`.
 
-### Задача 4: БД і сервіс дошки (~40 хв)
+### Task 4: DB and board service (~40 min)
 
-**Файли:**
-- Створити: `server/src/db.ts`, `server/src/board.ts`
-- Тести: `server/src/board.test.ts` (SQLite у тимчасовому файлі через `fs.mkdtemp`)
+**Files:**
+- Create: `server/src/db.ts`, `server/src/board.ts`
+- Tests: `server/src/board.test.ts` (SQLite in a temp file via `fs.mkdtemp`)
 
-**Інтерфейси:**
+**Interfaces:**
 - `openDb(path: string): Db`:
-  - створює теку файла;
-  - `CREATE TABLE IF NOT EXISTS` для `characters`, `scenes`, `shots`, `takes`;
-  - сідує двох персонажів із ТЗ (`INSERT OR IGNORE`).
-- Колонки `shots.title`, `shot_type`, `setting` створюємо одразу (nullable), щоб на рівні 2 не робити міграцію.
-- `scenes` зберігає `split_status`, `attempts` (JSON) і `split_failure`.
-- `takes.seq INTEGER PRIMARY KEY AUTOINCREMENT` — порядок FIFO.
-- `Db` — набір функцій, без ORM: `createScene`, `setSplit`, `insertShots`, `listCharacters`, `getShot`, `listTakes`, `insertTake`, `setTakeStatus`, `updateShot`, `setApproval`, `close`. Кожна мутація з кількома записами — `BEGIN … COMMIT`.
+  - creates the file's folder;
+  - `CREATE TABLE IF NOT EXISTS` for `characters`, `scenes`, `shots`, `takes`;
+  - seeds the two characters from the assignment (`INSERT OR IGNORE`).
+- The columns `shots.title`, `shot_type`, `setting` are created right away (nullable), so Tier 2 needs no migration.
+- `scenes` stores `split_status`, `attempts` (JSON) and `split_failure`.
+- `takes.seq INTEGER PRIMARY KEY AUTOINCREMENT` — FIFO order.
+- `Db` is a set of functions, no ORM: `createScene`, `setSplit`, `insertShots`, `listCharacters`, `getShot`, `listTakes`, `insertTake`, `setTakeStatus`, `updateShot`, `setApproval`, `close`. Every mutation with several writes — `BEGIN … COMMIT`.
 - `board.ts`:
-  - `shotStatus(takes: Take[]): ShotStatus` — статус останнього дубля або `not_started`;
+  - `shotStatus(takes: Take[]): ShotStatus` — status of the latest take, or `not_started`;
   - `getSnapshot(db, sceneId: string | null, llmConfigured: boolean): BoardSnapshot`;
   - `editShot(db, shotId, { baseVersion, action, line }): { ok: true } | { ok: false; code: 409 | 400; message: string }`;
-  - `approve(db, shotId, takeId)`: той самий тип результату.
+  - `approve(db, shotId, takeId)`: the same result type.
 
-- [ ] **Крок 1: Тести:**
-  - `editShot` при `queued`-дублі → `{ ok: false, code: 409, message: 'Editing is available after generation finishes' }`, шот не змінено;
-  - невідповідний `baseVersion` → 409 `Shot changed since this draft`;
-  - фактична зміна → `version` +1, `approvedTakeId` = null, старий `done`-дубль має `beforeEdit: true`;
-  - збереження тих самих значень → версія не змінюється;
-  - `approve` дубля з `shotVersion` < `version` → 400; дубля `error` → 400; `done` актуальної версії → ок, `progress.approved` = 1;
-  - апрув іншого дубля замінює попередній;
-  - `db.close()` → `openDb` на тому ж файлі → знімок той самий.
-- [ ] **Крок 2:** `npm test -- server` → FAIL.
-- [ ] **Крок 3:** Реалізувати. Перевірки активного дубля й версії — у тій самій транзакції, що й `UPDATE`.
-- [ ] **Крок 4:** `npm test -- server` → PASS.
-- [ ] **Крок 5:** Коміт `feat(server): sqlite store and board service`.
+- [ ] **Step 1: Tests:**
+  - `editShot` with a `queued` take → `{ ok: false, code: 409, message: 'Editing is available after generation finishes' }`, the shot is unchanged;
+  - mismatched `baseVersion` → 409 `Shot changed since this draft`;
+  - an actual change → `version` +1, `approvedTakeId` = null, the old `done` take has `beforeEdit: true`;
+  - saving the same values → the version does not change;
+  - `approve` of a take with `shotVersion` < `version` → 400; of an `error` take → 400; a `done` take of the current version → ok, `progress.approved` = 1;
+  - approving another take replaces the previous one;
+  - `db.close()` → `openDb` on the same file → the snapshot is the same.
+- [ ] **Step 2:** `npm test -- server` → FAIL.
+- [ ] **Step 3:** Implement. The active-take and version checks run in the same transaction as the `UPDATE`.
+- [ ] **Step 4:** `npm test -- server` → PASS.
+- [ ] **Step 5:** Commit `feat(server): sqlite store and board service`.
 
-### Задача 5: LLM-клієнт Gemini і цикл розбиття 1+2 (~50 хв)
+### Task 5: Gemini LLM client and the 1+2 split loop (~50 min)
 
-**Файли:**
-- Створити: `server/src/llm/gemini.ts`, `server/src/llm/prompt.ts`, `server/src/split.ts`
-- Тести: `server/src/llm/gemini.test.ts`, `server/src/split.test.ts`
+**Files:**
+- Create: `server/src/llm/gemini.ts`, `server/src/llm/prompt.ts`, `server/src/split.ts`
+- Tests: `server/src/llm/gemini.test.ts`, `server/src/split.test.ts`
 
-**Інтерфейси:**
+**Interfaces:**
 ```ts
 type LlmMessage = { role: 'user' | 'model'; text: string };
 type LlmReply = { text: string; tokens: number | null };
 type LlmClient = (system: string, messages: LlmMessage[]) => Promise<LlmReply>;
-class LlmCallError extends Error { reason: 'timeout' | 'network' | 'http' }   // message — причина як є, без ключа
+class LlmCallError extends Error { reason: 'timeout' | 'network' | 'http' }   // message — the reason as is, without the key
 createGeminiClient(opts: { apiKey: string; model: string; timeoutMs?: number; fetch?: typeof fetch }): LlmClient
 
 splitScene(
@@ -218,305 +218,305 @@ splitScene(
 ): Promise<{ ok: true; shots: LlmShot[]; attempts: Attempt[] } | { ok: false; attempts: Attempt[]; failure: string }>
 ```
 - Gemini REST:
-  - `POST https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, заголовок `x-goog-api-key`;
-  - `generationConfig.responseMimeType = 'application/json'`, схема — `z.toJSONSchema(LlmResponseSchema)`;
-  - токени — `usageMetadata.totalTokenCount`;
-  - таймаут 30 000 мс через `AbortController`.
+  - `POST https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, header `x-goog-api-key`;
+  - `generationConfig.responseMimeType = 'application/json'`, schema — `z.toJSONSchema(LlmResponseSchema)`;
+  - tokens — `usageMetadata.totalTokenCount`;
+  - 30 000 ms timeout via `AbortController`.
 
-  Точну назву поля схеми (`responseJsonSchema` чи `responseSchema`) перевірити в актуальній документації під час smoke.
-- `prompt.ts`: системна інструкція з правилами ТЗ і бюджетом слів (`floor(duration × 2.5)`); персонажі передаються JSON-ом; репліки не скорочувати, а ділити між шотами; масовку класти в `extras`. Повідомлення виправлення містить помилки списком і вимогу «return the full corrected list».
-- Цикл (ADR-014):
-  1. Максимум 3 виклики.
-  2. Кожна відповідь проходить `JSON.parse` → `LlmResponseSchema` → `validateShots`. Збій на будь-якому з етапів — це спроба з `errors`, яка йде назад у розмову.
-  3. `LlmCallError` одразу дає `{ ok: false, failure: 'LLM call failed: <reason>' }`. Такий збій записується в `attempts` зі своєю помилкою, але не рахується як спроба виправлення й не повторюється.
+  Check the exact schema field name (`responseJsonSchema` or `responseSchema`) in the current docs during the smoke run.
+- `prompt.ts`: a system instruction with the assignment's rules and the word budget (`floor(duration × 2.5)`); characters are passed as JSON; lines are not shortened but split across shots; extras go into `extras`. The correction message lists the errors and asks to "return the full corrected list".
+- The loop (ADR-014):
+  1. At most 3 calls.
+  2. Each response goes through `JSON.parse` → `LlmResponseSchema` → `validateShots`. A failure at any stage is an attempt with `errors`, which goes back into the conversation.
+  3. `LlmCallError` immediately gives `{ ok: false, failure: 'LLM call failed: <reason>' }`. Such a failure is recorded in `attempts` with its own error, but does not count as a correction attempt and is not retried.
 
-- [ ] **Крок 1: Тести** `split.test.ts`, з фейковим `LlmClient`, що повертає задані відповіді по черзі:
-  - валідна з першого виклику → `ok`, `attempts.length === 1`, `tokens` збережено;
-  - невалідна (7 с) → валідна → `ok`, 2 спроби; друге повідомлення містить `Duration 7 s; allowed 2–6`; у розмові є відповідь моделі (`role: 'model'`);
-  - тричі невалідна → `ok: false`, `attempts.length === 3`, у `errors` останньої — конкретні issues, 4-го виклику немає;
-  - не-JSON (`"Sure! Here are…"`) → спроба з помилкою форми, цикл продовжується;
-  - `LlmCallError('timeout')` на 1-му виклику → `ok: false`, `failure` містить `timeout`, викликів рівно 1.
+- [ ] **Step 1: Tests** `split.test.ts`, with a fake `LlmClient` that returns the given responses in order:
+  - valid on the first call → `ok`, `attempts.length === 1`, `tokens` kept;
+  - invalid (7 s) → valid → `ok`, 2 attempts; the second message contains `Duration 7 s; allowed 2–6`; the conversation includes the model's reply (`role: 'model'`);
+  - invalid three times → `ok: false`, `attempts.length === 3`, the last one's `errors` holds the concrete issues, no 4th call;
+  - non-JSON (`"Sure! Here are…"`) → an attempt with a format error, the loop continues;
+  - `LlmCallError('timeout')` on the 1st call → `ok: false`, `failure` contains `timeout`, exactly 1 call.
 
-  `gemini.test.ts` (фейковий `fetch`):
-  - URL містить модель;
-  - тіло містить `responseMimeType`;
-  - ключ передається лише в заголовку;
-  - `fetch`, що ніколи не завершується, при `timeoutMs: 10` дає `LlmCallError` з `reason: 'timeout'`;
-  - HTTP 429 дає `reason: 'http'` з текстом статусу.
-- [ ] **Крок 2:** `npm test -- server` → FAIL.
-- [ ] **Крок 3:** Реалізувати.
-- [ ] **Крок 4:** `npm test -- server` → PASS.
-- [ ] **Крок 5:** Коміт `feat(server): gemini client and 1+2 correction loop`.
+  `gemini.test.ts` (fake `fetch`):
+  - the URL contains the model;
+  - the body contains `responseMimeType`;
+  - the key is sent only in the header;
+  - a `fetch` that never resolves, with `timeoutMs: 10`, gives `LlmCallError` with `reason: 'timeout'`;
+  - HTTP 429 gives `reason: 'http'` with the status text.
+- [ ] **Step 2:** `npm test -- server` → FAIL.
+- [ ] **Step 3:** Implement.
+- [ ] **Step 4:** `npm test -- server` → PASS.
+- [ ] **Step 5:** Commit `feat(server): gemini client and 1+2 correction loop`.
 
-### Задача 6: Симулятор, пул на 3 слоти, відновлення (~40 хв)
+### Task 6: Simulator, 3-slot pool, recovery (~40 min)
 
-**Файли:**
-- Створити: `server/src/generation/simulator.ts`, `server/src/generation/pool.ts`, `server/src/generation/recovery.ts`
-- Тести: `server/src/generation/pool.test.ts`, `server/src/generation/recovery.test.ts`
+**Files:**
+- Create: `server/src/generation/simulator.ts`, `server/src/generation/pool.ts`, `server/src/generation/recovery.ts`
+- Tests: `server/src/generation/pool.test.ts`, `server/src/generation/recovery.test.ts`
 
-**Інтерфейси:**
+**Interfaces:**
 ```ts
 type Decide = (take: Take) => { ms: number; fail: boolean };
 defaultDecide(random: () => number): Decide          // ms = 5000 + random()*15000; fail = random() < 0.2
 simulateTake(take: Take, deps: { decide: Decide; sleep: (ms: number) => Promise<void> }): Promise<string>
-  // успіх → `https://picsum.photos/seed/${take.id}/360/640`; fail → throw new Error('Generation failed')
+  // success → `https://picsum.photos/seed/${take.id}/360/640`; fail → throw new Error('Generation failed')
 createPool(opts: { limit: number; run: (takeId: string) => Promise<void> }): { enqueue(takeId: string): void; active(): number }
 startGeneration(db: Db, deps: { decide: Decide; sleep: ... }): { enqueue(takeId: string): void }
-  // run: setTakeStatus generating → simulateTake → done(url) | error(message); помилка одного не зупиняє пул
+  // run: setTakeStatus generating → simulateTake → done(url) | error(message); one failure does not stop the pool
 recover(db: Db, pool): void
-  // generating → error 'Interrupted by server restart'; queued → pool.enqueue у порядку seq
+  // generating → error 'Interrupted by server restart'; queued → pool.enqueue in seq order
 ```
 
-- [ ] **Крок 1: Тести:**
-  - 9 завдань із ручними deferred-`sleep` → `active()` ніколи не перевищує 3; старт іде в порядку `enqueue`; після завершення одного одразу стартує 4-те;
-  - одне завдання кидає помилку → решта 8 завершуються;
+- [ ] **Step 1: Tests:**
+  - 9 jobs with manual deferred `sleep` → `active()` never exceeds 3; jobs start in `enqueue` order; when one finishes, the 4th starts right away;
+  - one job throws → the other 8 finish;
   - `defaultDecide(() => 0)` → `{ ms: 5000, fail: true }`; `defaultDecide(() => 0.5)` → `{ ms: 12500, fail: false }`;
-  - URL успіху відповідає `/^https:\/\/picsum\.photos\/seed\/[\w-]+\/360\/640$/`;
-  - `recover`: БД з `generating` і двома `queued` (seq 5, 3) → перший стає `error` з текстом `Interrupted by server restart`, а `enqueue` викликається для seq 3, потім 5.
-- [ ] **Крок 2:** `npm test -- server` → FAIL.
-- [ ] **Крок 3:** Реалізувати.
-- [ ] **Крок 4:** `npm test -- server` → PASS.
-- [ ] **Крок 5:** Коміт `feat(server): simulated generation, 3-slot fifo pool, restart recovery`.
+  - the success URL matches `/^https:\/\/picsum\.photos\/seed\/[\w-]+\/360\/640$/`;
+  - `recover`: a DB with one `generating` and two `queued` (seq 5, 3) → the first becomes `error` with the text `Interrupted by server restart`, and `enqueue` is called for seq 3, then 5.
+- [ ] **Step 2:** `npm test -- server` → FAIL.
+- [ ] **Step 3:** Implement.
+- [ ] **Step 4:** `npm test -- server` → PASS.
+- [ ] **Step 5:** Commit `feat(server): simulated generation, 3-slot fifo pool, restart recovery`.
 
-### Задача 7: HTTP API, тестовий режим, старт сервера (~45 хв)
+### Task 7: HTTP API, test mode, server startup (~45 min)
 
-**Файли:**
-- Створити: `server/src/app.ts`, `server/src/test-mode.ts`
-- Змінити: `server/src/index.ts`
-- Тести: `server/src/app.test.ts` (`fastify.inject`, тимчасовий файл SQLite)
+**Files:**
+- Create: `server/src/app.ts`, `server/src/test-mode.ts`
+- Modify: `server/src/index.ts`
+- Tests: `server/src/app.test.ts` (`fastify.inject`, temp SQLite file)
 
-**Інтерфейси:**
+**Interfaces:**
 - `buildApp(deps: { db: Db; llm: LlmClient | null; generation: { enqueue(id: string): void } }): FastifyInstance`
-- Маршрути:
-  - `GET /api/board?scene=<id>` → `BoardSnapshot`. Без `scene` повертає останню сцену. Ключа LLM у відповіді немає.
+- Routes:
+  - `GET /api/board?scene=<id>` → `BoardSnapshot`. Without `scene` it returns the latest scene. The LLM key is not in the response.
   - `POST /api/scenes { text }`:
     - `llm` = null → 503 `{ code: 'NO_API_KEY', message: 'Add GEMINI_API_KEY to .env and restart the server' }`;
-    - інакше створює сцену, запускає `splitScene` у фоні й одразу відповідає 202 `{ sceneId }`;
-    - `onAttempt` пише прогрес у сцену.
-  - `POST /api/scenes/:id/split` — «Try again» для впалого розбиття, той самий 202.
+    - otherwise it creates the scene, starts `splitScene` in the background and responds right away with 202 `{ sceneId }`;
+    - `onAttempt` writes progress to the scene.
+  - `POST /api/scenes/:id/split` — "Try again" for a failed split, the same 202.
   - `POST /api/generate { shotIds: string[], mode: 'all' | 'one' }`:
-    - `all` ставить у чергу лише шоти без дублів;
-    - `one` додає дубль кожному з переданих шотів;
-    - шоти з активним дублем пропускаються;
-    - відповідь `{ enqueued: number }`.
-  - `PATCH /api/shots/:id { baseVersion, action, line }` → `editShot`; 409 або 400 з `{ message }`.
+    - `all` queues only shots with no takes;
+    - `one` adds a take to each of the given shots;
+    - shots with an active take are skipped;
+    - response `{ enqueued: number }`.
+  - `PATCH /api/shots/:id { baseVersion, action, line }` → `editShot`; 409 or 400 with `{ message }`.
   - `POST /api/shots/:id/approve { takeId }` → `approve`.
 - `index.ts`:
   1. `loadEnvFile`;
   2. `openDb(DB_PATH)`;
-  3. незавершені розбиття: `running` → `failed` з `Interrupted by server restart`;
+  3. unfinished splits: `running` → `failed` with `Interrupted by server restart`;
   4. `startGeneration` + `recover`;
   5. `listen(PORT)`.
-- Тестовий режим: `STUDIO_TEST_MODE=e2e` → `llm` = фейк із 9 фіксованими валідними шотами; `decide` = 50–200 мс; падає перший дубль шотів з `n` 2 і 5.
+- Test mode: `STUDIO_TEST_MODE=e2e` → `llm` = a fake with 9 fixed valid shots; `decide` = 50–200 ms; the first take of shots with `n` 2 and 5 fails.
 
-- [ ] **Крок 1: Тести:**
-  - `POST /api/scenes` з фейковим LLM → 202; знімок показує `split.status`: `running` → `done` і 9 шотів зі статусом `not_started`;
-  - `llm: null` → 503 з `NO_API_KEY`; у тілі немає рядка ключа;
-  - `POST /api/generate { mode: 'all' }` двічі → у сумі 9 дублів, другий виклик дає `enqueued: 0`;
-  - `PATCH` шота з `queued`-дублем → 409;
-  - `approve` старого дубля → 400;
-  - перезапуск: `app.close()` → `buildApp` на тому ж файлі → `GET /api/board` віддає ті самі шоти, дублі й апруви.
-- [ ] **Крок 2:** `npm test -- server` → FAIL.
-- [ ] **Крок 3:** Реалізувати.
-- [ ] **Крок 4:** `npm test` → PASS усі.
-- [ ] **Крок 5:** Коміт `feat(server): http api, e2e test mode, startup recovery`.
+- [ ] **Step 1: Tests:**
+  - `POST /api/scenes` with a fake LLM → 202; the snapshot shows `split.status`: `running` → `done` and 9 shots with status `not_started`;
+  - `llm: null` → 503 with `NO_API_KEY`; the body does not contain the key string;
+  - `POST /api/generate { mode: 'all' }` twice → 9 takes in total, the second call gives `enqueued: 0`;
+  - `PATCH` of a shot with a `queued` take → 409;
+  - `approve` of an old take → 400;
+  - restart: `app.close()` → `buildApp` on the same file → `GET /api/board` returns the same shots, takes and approvals.
+- [ ] **Step 2:** `npm test -- server` → FAIL.
+- [ ] **Step 3:** Implement.
+- [ ] **Step 4:** `npm test` → all PASS.
+- [ ] **Step 5:** Commit `feat(server): http api, e2e test mode, startup recovery`.
 
-### Задача 8: Клієнт — опитування, порожній стан, стани розбиття (~45 хв)
+### Task 8: Client — polling, empty state, split states (~45 min)
 
-**Файли:**
-- Створити: `client/src/api.ts`, `client/src/useBoard.ts`, `client/src/App.tsx`, `client/src/components/SceneInput.tsx`, `client/src/components/SplitStatus.tsx`, `client/src/components/ConnectionBanner.tsx`
-- Створити: `shared/src/format.ts`; тест `shared/src/format.test.ts`
+**Files:**
+- Create: `client/src/api.ts`, `client/src/useBoard.ts`, `client/src/App.tsx`, `client/src/components/SceneInput.tsx`, `client/src/components/SplitStatus.tsx`, `client/src/components/ConnectionBanner.tsx`
+- Create: `shared/src/format.ts`; test `shared/src/format.test.ts`
 
-**Інтерфейси:**
+**Interfaces:**
 - `useBoard(sceneId: string | null): { board: BoardSnapshot | null; offline: boolean; refresh(): Promise<void> }`:
-  - опитування кожні 1500 мс;
-  - `refresh()` одразу після кожної команди;
-  - після невдалого запиту `offline = true`, опитування продовжується.
+  - polling every 1500 ms;
+  - `refresh()` right after each command;
+  - after a failed request `offline = true`, polling continues.
 - `formatAttemptSummary(attempts: Attempt[]): string`:
   - `Split on attempt 1 of 3 · 812 tokens`;
   - `Split on attempt 2 of 3 · 3 issues fixed · 1630 tokens`.
-- Тексти інтерфейсу:
-  - поле `Scene text`, кнопки `Use example` і `Split into shots`;
-  - під час розбиття: `AI is correcting the response · attempt N of 3`;
-  - невдале розбиття: `Validation failed · attempt 3 of 3` зі списком issues по шотах, текст сцени й `Try again`;
-  - збій виклику: `LLM call failed: <reason>` + `Try again`;
-  - немає ключа (`llmConfigured: false`): пояснення, що прописати в `.env`;
-  - офлайн: банер `No connection to the server, retrying…` з фіксованим місцем, без кнопки.
+- UI texts:
+  - the `Scene text` field, the `Use example` and `Split into shots` buttons;
+  - during the split: `AI is correcting the response · attempt N of 3`;
+  - failed split: `Validation failed · attempt 3 of 3` with a list of issues per shot, the scene text and `Try again`;
+  - call failure: `LLM call failed: <reason>` + `Try again`;
+  - no key (`llmConfigured: false`): an explanation of what to put in `.env`;
+  - offline: the banner `No connection to the server, retrying…` in a fixed spot, no button.
 
-- [ ] **Крок 1: Тест** `format.test.ts` з двома рядками вище (суми токенів і `issues fixed` = сума `errors` попередніх спроб).
-- [ ] **Крок 2:** `npm test -- shared` → FAIL; реалізувати; → PASS.
-- [ ] **Крок 3:** Реалізувати компоненти. `ThemeProvider` з `createTheme({ palette: { mode: 'dark' } })` + `CssBaseline`.
-- [ ] **Крок 4:** Перевірити вручну з `npm run dev`, з ключем і без нього: порожній стан → розбиття → підсумок спроб; без ключа — пояснення; сторінка не стрибає.
-- [ ] **Крок 5:** Коміт `feat(client): polling board, empty state, split states`.
+- [ ] **Step 1: Test** `format.test.ts` with the two strings above (token sums, and `issues fixed` = the sum of `errors` of the previous attempts).
+- [ ] **Step 2:** `npm test -- shared` → FAIL; implement; → PASS.
+- [ ] **Step 3:** Implement the components. `ThemeProvider` with `createTheme({ palette: { mode: 'dark' } })` + `CssBaseline`.
+- [ ] **Step 4:** Check by hand with `npm run dev`, with and without the key: empty state → split → attempt summary; without the key — the explanation; the page does not jump.
+- [ ] **Step 5:** Commit `feat(client): polling board, empty state, split states`.
 
-### Задача 9: Клієнт — робочий простір дошки (~60 хв)
+### Task 9: Client — board workspace (~60 min)
 
-**Файли:**
-- Створити: `client/src/components/BoardHeader.tsx`, `ShotList.tsx`, `ShotPanel.tsx`, `TakeStrip.tsx`, `ShotEditor.tsx`
+**Files:**
+- Create: `client/src/components/BoardHeader.tsx`, `ShotList.tsx`, `ShotPanel.tsx`, `TakeStrip.tsx`, `ShotEditor.tsx`
 
-**Інтерфейси:**
-- Компонування за `21-dark.html` (`docs/design-review.md`):
-  - зліва список шотів;
-  - по центру прев'ю 9:16 у фіксованому слоті зі смугою дублів;
-  - справа деталі й редагування.
-- Шапка:
+**Interfaces:**
+- Layout per `21-dark.html` (`docs/design-review.md`):
+  - the shot list on the left;
+  - in the center, a 9:16 preview in a fixed slot with a strip of takes;
+  - details and editing on the right.
+- Header:
   - `${approved} of ${total} shots approved`;
-  - лічильники `generating · queued · failed`;
-  - кнопка `Generate all (N)`, де N — шоти без дублів.
-- Рядок списку — роль `listitem`, у ньому `Shot n` і статус. Підписи статусів: `Not started`, `Queued`, `Generating · 00:12` (секунди від `startedAt`), `Done`, `Failed`, плюс окрема позначка `Approved`.
-- Панель:
-  - кнопки `Generate new take`, `Approve`;
-  - дубль `error` показує `Generation failed — generate a new take`;
-  - дубль старої версії має позначку `Before edit`, а `Approve` для нього вимкнено.
-- Редактор:
-  - поля `Action`, `Line`;
-  - помилки з `validateShotEdit` під полем (`18 words; maximum 15`);
-  - при активному дублі поля лише для читання з підказкою `Editing is available after generation finishes`;
-  - 409 від сервера показується текстом поруч.
-- Обраний шот зберігається в стані. Фонові оновлення не змінюють вибір і не забирають фокус.
+  - counters `generating · queued · failed`;
+  - the `Generate all (N)` button, where N is the number of shots with no takes.
+- A list row has the `listitem` role and holds `Shot n` and a status. Status labels: `Not started`, `Queued`, `Generating · 00:12` (seconds since `startedAt`), `Done`, `Failed`, plus a separate `Approved` mark.
+- Panel:
+  - buttons `Generate new take`, `Approve`;
+  - an `error` take shows `Generation failed — generate a new take`;
+  - a take of an old version has a `Before edit` mark, and `Approve` is disabled for it.
+- Editor:
+  - fields `Action`, `Line`;
+  - errors from `validateShotEdit` under the field (`18 words; maximum 15`);
+  - with an active take, the fields are read-only with the hint `Editing is available after generation finishes`;
+  - a 409 from the server is shown as text next to it.
+- The selected shot is kept in state. Background updates do not change the selection and do not steal focus.
 
-- [ ] **Крок 1:** Реалізувати компоненти.
-- [ ] **Крок 2:** Запустити `npm run test:e2e`. Очікування: тест доходить до кінця або падає лише на тестовому режимі; причину виправити.
-- [ ] **Крок 3:** Коміт `feat(client): board workspace with takes, approve, edit lock`.
+- [ ] **Step 1:** Implement the components.
+- [ ] **Step 2:** Run `npm run test:e2e`. Expected: the test runs to the end or fails only on the test mode; fix the cause.
+- [ ] **Step 3:** Commit `feat(client): board workspace with takes, approve, edit lock`.
 
-### Задача 10: E2E Green і закриття рівня 0 (~15 хв)
+### Task 10: E2E Green and closing Tier 0 (~15 min)
 
-- [ ] **Крок 1:** `npm test && npm run test:e2e` → усе PASS. Зафіксувати Red → Green у нотатках для AGENT_LOG.
-- [ ] **Крок 2:** Коміт `test: e2e acceptance passes`.
+- [ ] **Step 1:** `npm test && npm run test:e2e` → all PASS. Record Red → Green in the notes for AGENT_LOG.
+- [ ] **Step 2:** Commit `test: e2e acceptance passes`.
 
-## Документи — резерв, не скорочується (~1 год)
+## Docs — reserve, not cut (~1 h)
 
-### Задача 11: smoke:llm, README, перевірка чистого встановлення
+### Task 11: smoke:llm, README, clean install check
 
-**Файли:**
-- Створити: `server/scripts/smoke-llm.ts`, `README.md`
+**Files:**
+- Create: `server/scripts/smoke-llm.ts`, `README.md`
 
-**Інтерфейси:**
-- `smoke:llm`: сцена з ТЗ, 5 прогонів поспіль через реальний `createGeminiClient` + `splitScene`. Таблиця в stdout: прогін, ок/невдача, спроба успіху, помилки за правилами, токени, мс. Без ключа — зрозуміле повідомлення і код виходу 1.
-- README (асистент пише лише технічні розділи):
-  - вимоги (Node ≥ 22.13, рекомендовано 24);
-  - запуск (`cp .env.example .env`, ключ, `npm install && npm run dev`);
-  - тести (`npm test`, `npm run test:e2e` + `npx playwright install chromium`, `npm run smoke:llm`);
-  - коротко архітектура;
-  - результати smoke;
-  - «Not implemented» з посиланнями на ADR.
+**Interfaces:**
+- `smoke:llm`: the scene from the assignment, 5 runs in a row through the real `createGeminiClient` + `splitScene`. A table in stdout: run, ok/failure, attempt that succeeded, errors by rule, tokens, ms. Without a key — a clear message and exit code 1.
+- README (the assistant writes only the technical sections):
+  - requirements (Node ≥ 22.13, 24 recommended);
+  - running (`cp .env.example .env`, the key, `npm install && npm run dev`);
+  - tests (`npm test`, `npm run test:e2e` + `npx playwright install chromium`, `npm run smoke:llm`);
+  - a short architecture overview;
+  - smoke results;
+  - "Not implemented" with links to the ADRs.
 
-- [ ] **Крок 1:** Написати скрипт; запустити `npm run smoke:llm` з ключем. Перевірити назву поля схеми Gemini і ліміти в AI Studio.
-- [ ] **Крок 2:** Написати технічні розділи README.
-- [ ] **Крок 3:** Перевірити чисте встановлення: `git clone` у тимчасову теку → `npm install && npm run dev` без помилок. На Node 20 (`npx -p node@20` або nvm) `npm install` має падати з `EBADENGINE`.
-- [ ] **Крок 4 (користувачка):** розділ «Рішення і компроміси» (без AI) і впорядкування `AGENT_LOG.md`.
-- [ ] **Крок 5 (користувачка):** Loom 1–2 хв за сценарієм E2E (ADR-022).
-- [ ] **Крок 6:** Коміт `docs: readme, smoke script`.
+- [ ] **Step 1:** Write the script; run `npm run smoke:llm` with the key. Check the Gemini schema field name and the limits in AI Studio.
+- [ ] **Step 2:** Write the technical sections of the README.
+- [ ] **Step 3:** Check a clean install: `git clone` into a temp folder → `npm install && npm run dev` with no errors. On Node 20 (`npx -p node@20` or nvm) `npm install` must fail with `EBADENGINE`.
+- [ ] **Step 4 (the author):** the "Decisions and trade-offs" section (no AI) and tidying up `AGENT_LOG.md`.
+- [ ] **Step 5 (the author):** a 1–2 min Loom following the E2E scenario (ADR-022).
+- [ ] **Step 6:** Commit `docs: readme, smoke script`.
 
 ---
 
-## ✂ Межа відсікання (~8 год загалом)
+## ✂ Cutoff (~8 h total)
 
-Нижче — лише за наявності часу, у цьому порядку. Кожна фіча або доходить до кінця з тестами, або не починається. Кожну зроблену одразу додаємо в README.
+Below — only if time allows, in this order. Each feature either goes all the way with tests or is not started. Each one done is added to the README right away.
 
-## Рівень 1 (~40 хв)
+## Tier 1 (~40 min)
 
-### Задача 12: Перевірка дослівності діалогу (ADR-017)
+### Task 12: Verbatim dialogue check (ADR-017)
 
-**Файли:**
-- Створити: `shared/src/dialogue.ts`; тест `shared/src/dialogue.test.ts`
-- Змінити: `server/src/split.ts`, `server/src/app.ts`
+**Files:**
+- Create: `shared/src/dialogue.ts`; test `shared/src/dialogue.test.ts`
+- Modify: `server/src/split.ts`, `server/src/app.ts`
 
-**Інтерфейси:**
+**Interfaces:**
 - `parseDialogue(sceneText: string): { speaker: string; text: string }[]`:
-  - абзаци розділені порожніми рядками;
-  - регулярний вираз `^([A-Z][A-Z .'-]*):\s`;
-  - рядки в абзаці склеюються;
-  - мовець — у нижньому регістрі.
+  - paragraphs are separated by blank lines;
+  - regular expression `^([A-Z][A-Z .'-]*):\s`;
+  - lines within a paragraph are joined;
+  - the speaker is lowercased.
 - `compareDialogue(expected, shots: LlmShot[]): Issue | null`:
-  - порівнюються пари `(speaker, word)` після нормалізації;
-  - помилка: `Dialogue differs from the scene starting at word N (speaker): expected "…", got "…"`.
+  - `(speaker, word)` pairs are compared after normalization;
+  - error: `Dialogue differs from the scene starting at word N (speaker): expected "…", got "…"`.
 - `POST /api/scenes`:
-  - мовець, якого немає в базі, дає 400 ще до виклику LLM;
-  - якщо реплік не знайдено, у `SplitRecord` записується `dialogueCheck: 'skipped'`, і UI показує `No NAME: line dialogue found — dialogue check skipped`.
+  - a speaker not in the database gives 400 before the LLM is called;
+  - if no lines are found, `dialogueCheck: 'skipped'` is written to `SplitRecord`, and the UI shows `No NAME: line dialogue found — dialogue check skipped`.
 
-- [ ] **Крок 1: Тести:**
-  - сцена з ТЗ → рівно 3 репліки: `claire`, `maya`, `claire`; перша має 46 слів;
-  - `LATER.` і `A WAITER sets down…` — не репліки;
-  - скорочена репліка → issue з номером слова;
-  - переставлені репліки → issue;
-  - слова передані іншому мовцю → issue;
-  - лапки й апострофи «’» та «'» вважаються однаковими.
-- [ ] **Крок 2:** Red → реалізувати → Green; додати правило в `splitScene` (помилка дає спробу виправлення).
-- [ ] **Крок 3:** Коміт `feat: verbatim dialogue check`.
+- [ ] **Step 1: Tests:**
+  - the scene from the assignment → exactly 3 lines: `claire`, `maya`, `claire`; the first has 46 words;
+  - `LATER.` and `A WAITER sets down…` are not lines;
+  - a shortened line → an issue with the word number;
+  - reordered lines → an issue;
+  - words given to another speaker → an issue;
+  - quotes and apostrophes "’" and "'" count as the same.
+- [ ] **Step 2:** Red → implement → Green; add the rule to `splitScene` (an error triggers a correction attempt).
+- [ ] **Step 3:** Commit `feat: verbatim dialogue check`.
 
-### Задача 13: Мініатюри в рядках і «Retry failed (N)»
+### Task 13: Row thumbnails and "Retry failed (N)"
 
-**Файли:**
-- Змінити: `server/src/app.ts` (`mode: 'retry'` — лише шоти, чий останній дубль `error`), `client/src/components/ShotList.tsx`, `BoardHeader.tsx`
-- Тест: `server/src/app.test.ts`
+**Files:**
+- Modify: `server/src/app.ts` (`mode: 'retry'` — only shots whose latest take is `error`), `client/src/components/ShotList.tsx`, `BoardHeader.tsx`
+- Test: `server/src/app.test.ts`
 
-**Інтерфейси:**
-- Мініатюра — фіксований слот 9:16: апрувнутий дубль → останній готовий → заглушка зі статусом.
-- Кнопка в шапці — `Retry failed (N)`.
+**Interfaces:**
+- The thumbnail is a fixed 9:16 slot: the approved take → the latest finished one → a placeholder with the status.
+- The header button is `Retry failed (N)`.
 
-- [ ] **Крок 1:** Тест: `mode: 'retry'` для 3 шотів (впалий, done, not_started) → `enqueued: 1`. Red → Green.
-- [ ] **Крок 2:** UI. Перевірити `npm run test:e2e`.
-- [ ] **Крок 3:** Коміт `feat: row thumbnails, retry failed`.
+- [ ] **Step 1:** Test: `mode: 'retry'` for 3 shots (failed, done, not_started) → `enqueued: 1`. Red → Green.
+- [ ] **Step 2:** UI. Check `npm run test:e2e`.
+- [ ] **Step 3:** Commit `feat: row thumbnails, retry failed`.
 
-## Рівень 2 (~1 год)
+## Tier 2 (~1 h)
 
-### Задача 14: Поля `title`, `shot_type`, `setting`
+### Task 14: Fields `title`, `shot_type`, `setting`
 
-- Змінити: `ShotSchema` — `title: z.string().optional().catch(undefined)`, `shot_type: z.enum(['wide','medium','close_up','insert']).optional().catch(undefined)`, `setting` — так само як `title`. Також змінити `prompt.ts` (оновлювати `setting` після `LATER`), `db.ts` / `insertShots`, `ShotList` / `ShotPanel`. Якщо `title` немає, показуємо перші 4 слова `action`.
-- [ ] Тест: `shot_type: 'drone'` → поле відкинуто, issues немає, повтору немає. Red → Green.
-- [ ] Коміт `feat: optional title, shot type, setting`.
+- Modify: `ShotSchema` — `title: z.string().optional().catch(undefined)`, `shot_type: z.enum(['wide','medium','close_up','insert']).optional().catch(undefined)`, `setting` — the same as `title`. Also modify `prompt.ts` (update `setting` after `LATER`), `db.ts` / `insertShots`, `ShotList` / `ShotPanel`. If there is no `title`, show the first 4 words of `action`.
+- [ ] Test: `shot_type: 'drone'` → the field is dropped, no issues, no retry. Red → Green.
+- [ ] Commit `feat: optional title, shot type, setting`.
 
-### Задача 15: Чернетки в localStorage (ADR-004)
+### Task 15: Drafts in localStorage (ADR-004)
 
-**Файли:**
-- Створити: `client/src/drafts.ts`; тест `client/src/drafts.test.tsx` (RTL)
-- Змінити: `SceneInput`, `ShotEditor`, `BoardHeader`
+**Files:**
+- Create: `client/src/drafts.ts`; test `client/src/drafts.test.tsx` (RTL)
+- Modify: `SceneInput`, `ShotEditor`, `BoardHeader`
 
-**Інтерфейси:**
-- Ключі: `draft:new-scene` (текст) і `draft:shot:<shotId>` → `{ baseVersion, action, line, setting }`.
-- Чернетка існує лише за фактичної різниці. Очищається після успішного збереження, `Cancel` або успішного розбиття. Після помилки лишається.
-- 409 → текст `Shot changed since this draft` і кнопка `Discard draft`.
-- Масові дії не надсилають шоти з чернетками й показують підказку `N shot(s) with unsaved changes skipped`. `Generate new take` для такого шота вимкнена з підказкою `Save or discard changes first`.
-- `// ponytail:` коментар про відсутність автоочищення (межа ~5 МБ).
+**Interfaces:**
+- Keys: `draft:new-scene` (text) and `draft:shot:<shotId>` → `{ baseVersion, action, line, setting }`.
+- A draft exists only when there is an actual difference. It is cleared after a successful save, `Cancel` or a successful split. After an error it stays.
+- 409 → the text `Shot changed since this draft` and a `Discard draft` button.
+- Bulk actions do not send shots with drafts and show the hint `N shot(s) with unsaved changes skipped`. `Generate new take` for such a shot is disabled with the hint `Save or discard changes first`.
+- A `// ponytail:` comment about the lack of auto-cleanup (limit ~5 MB).
 
-- [ ] **Тести (3):**
-  - чернетка відновлюється після повторного монтування;
-  - очищається після успішного збереження;
-  - лишається після 409 і після мережевої помилки.
-
-  Red → Green.
-- [ ] Коміт `feat(client): local drafts`.
-
-### Задача 16: Перемикач сцен (ADR-010)
-
-- Діалог MUI `Scenes`:
-  - список із назвою (перший рядок сцени або `Untitled scene · <date>`) і `N shots · M approved`;
-  - кнопка `New scene`;
-  - поточна сцена в `?scene=<id>`.
-- [ ] Тест `app.test.ts`: дві сцени → `GET /api/board?scene=<id1>` повертає шоти лише першої, `scenes.length === 2`. Red → Green.
-- [ ] Коміт `feat: scene switcher`.
-
-## Рівень 3 (~35 хв)
-
-### Задача 17: Промпт картинки і «Remove approval»
-
-- `shared/src/prompt.ts`: `buildImagePrompt(shot: Shot, characters: Character[]): string` — план, місце, дія, зовнішність і одяг персонажів із бази. Згорнутий блок `Image prompt` у панелі показує промпт актуальної версії.
-- `DELETE /api/shots/:id/approve` — знімає апрув.
-- [ ] Тести:
-  - промпт для шота з `claire` містить `short ash-blonde bob` і `grey suit, white shirt`;
-  - `DELETE` → `approvedTakeId` = null, прогрес −1.
+- [ ] **Tests (3):**
+  - the draft is restored after a remount;
+  - it is cleared after a successful save;
+  - it stays after a 409 and after a network error.
 
   Red → Green.
-- [ ] Коміт `feat: image prompt preview, remove approval`.
+- [ ] Commit `feat(client): local drafts`.
+
+### Task 16: Scene switcher (ADR-010)
+
+- MUI dialog `Scenes`:
+  - a list with the title (the first line of the scene or `Untitled scene · <date>`) and `N shots · M approved`;
+  - a `New scene` button;
+  - the current scene in `?scene=<id>`.
+- [ ] Test `app.test.ts`: two scenes → `GET /api/board?scene=<id1>` returns only the first one's shots, `scenes.length === 2`. Red → Green.
+- [ ] Commit `feat: scene switcher`.
+
+## Tier 3 (~35 min)
+
+### Task 17: Image prompt and "Remove approval"
+
+- `shared/src/prompt.ts`: `buildImagePrompt(shot: Shot, characters: Character[]): string` — shot type, setting, action, the characters' looks and outfits from the database. A collapsed `Image prompt` block in the panel shows the prompt of the current version.
+- `DELETE /api/shots/:id/approve` — removes the approval.
+- [ ] Tests:
+  - the prompt for a shot with `claire` contains `short ash-blonde bob` and `grey suit, white shirt`;
+  - `DELETE` → `approvedTakeId` = null, progress −1.
+
+  Red → Green.
+- [ ] Commit `feat: image prompt preview, remove approval`.
 
 ---
 
-## Здача (користувачка; асистент лише готує чернетки й чекліст)
+## Submission (the author; the assistant only prepares drafts and a checklist)
 
-- [ ] Створити приватний репозиторій на особистому акаунті й зробити push — лише після явної згоди, з перевіркою ідентичності (ADR-024).
-- [ ] Перед здачею:
-  - перевірити історію: немає `.env` і ключів (`git log -p | grep -i api_key`);
-  - зробити репозиторій публічним;
-  - відкрити посилання в інкогніто.
-- [ ] Асистент готує чернетку повідомлення (ADR-023): посилання, команда запуску, незроблене, рядок smoke, витрачений час. Надсилає користувачка.
+- [ ] Create a private repository on the personal account and push — only after explicit consent, with the identity check (ADR-024).
+- [ ] Before submission:
+  - check the history: no `.env` and no keys (`git log -p | grep -i api_key`);
+  - make the repository public;
+  - open the link in incognito.
+- [ ] The assistant prepares a draft message (ADR-023): link, run command, what was not done, the smoke line, time spent. The author sends it.

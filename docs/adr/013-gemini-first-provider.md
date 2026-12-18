@@ -4,41 +4,41 @@ date: 2026-12-17
 deciders: anastasiia-bilska
 ---
 
-# ADR-013: Gemini як перший провайдер LLM, застосунок працює й без ключа
+# ADR-013: Gemini as the first LLM provider; the app also works without a key
 
-Записано 2026-12-17 за рішенням попередньої сесії.
+Recorded 2026-12-17 from a decision made in the previous session.
 
-## Контекст і проблема
+## Context and Problem Statement
 
-ТЗ пропонує безкоштовні ключі: Gemini (AI Studio, без картки), Groq або безкоштовні моделі OpenRouter. Потрібен структурований JSON-список шотів і повторні виклики з помилками в продовженні розмови. Рецензент може запустити застосунок без ключа.
+The assignment suggests free keys: Gemini (AI Studio, no card), Groq, or OpenRouter free models. We need a structured JSON list of shots and retry calls with the errors sent as a continuation of the conversation. A reviewer may run the app without a key.
 
-## Чинники рішення
+## Decision Drivers
 
-- Безкоштовно й без картки.
-- Надійний JSON-вихід (режим структурованої відповіді).
-- Застосунок стартує й показує збережене навіть без ключа.
+- Free and no card.
+- Reliable JSON output (structured response mode).
+- The app starts and shows saved data even without a key.
 
-## Розглянуті варіанти
+## Considered Options
 
-1. **Gemini** через AI Studio.
-2. **Groq** — швидкий, безкоштовний, інші моделі й ліміти.
-3. **OpenRouter (безкоштовні моделі)** — нестабільна доступність безкоштовних моделей.
+1. **Gemini** via AI Studio.
+2. **Groq** — fast, free, different models and limits.
+3. **OpenRouter (free models)** — availability of free models is unstable.
 
-## Рішення
+## Decision Outcome
 
-**Обрано варіант 1**, бо ключ без картки, а JSON-режим зменшує частку помилок форми.
+**Chosen option: 1**, because the key needs no card, and JSON mode reduces the share of format errors.
 
-- Модель — кандидат `gemini-3.5-flash-lite`; **не доведено оптимальна**: актуальність моделі й квот перевірити перед реалізацією; назва моделі — змінна середовища.
-- LLM-клієнт — одна функція-залежність (ADR-005), тож у тестах підміняється, а другий провайдер додається без зміни сервісу розбиття.
-- Немає ключа: застосунок запускається, збережені дані доступні, розбиття показує зрозуміле пояснення (ADR-007).
-- Другий провайдер — обов'язковий у наступній ітерації; механізм перемикання не визначено (backlog).
+- Model — candidate `gemini-3.5-flash-lite`; **not proven optimal**: check that the model and quotas are current before implementation; the model name is an environment variable.
+- The LLM client is a single function dependency (ADR-005), so it is swapped in tests, and a second provider can be added without changing the split service.
+- No key: the app starts, saved data is available, and the split shows a clear explanation (ADR-007).
+- A second provider is required in the next iteration; the switching mechanism is not defined (backlog).
 
-## Наслідки
+## Consequences
 
-- Добре: безкоштовно; JSON-режим; рецензент без ключа бачить пояснення, а не падіння.
-- Погано: квоти безкоштовного рівня обмежені; один провайдер — одна точка відмови.
-- Переглянути, коли: реальні прогони показують нестабільність або вичерпання квоти, або перевірка моделі перед реалізацією покаже, що кандидат недоступний.
+- Good: free; JSON mode; a reviewer without a key sees an explanation, not a crash.
+- Bad: free tier quotas are limited; one provider is a single point of failure.
+- Revisit when: real runs show instability or the quota runs out, or the pre-implementation model check shows the candidate is unavailable.
 
-## Посилання
+## More Information
 
-- ADR-007 (помилки LLM), ADR-014 (цикл виправлень), відкрите питання 7 у робочі нотатки (не в репозиторії).
+- ADR-007 (LLM errors), ADR-014 (correction loop), open question 7 in the working notes (not in the repo).

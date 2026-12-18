@@ -4,39 +4,39 @@ date: 2026-12-17
 deciders: anastasiia-bilska
 ---
 
-# ADR-010: Мінімальний перемикач сцен замість каталогу
+# ADR-010: A minimal scene switcher instead of a catalog
 
-## Контекст і проблема
+## Context and Problem Statement
 
-Аня «щодня отримує сцену», тож друга сцена — звичайний сценарій. ТЗ: «нічого не губиться». Каталог сцен із пошуком і пагінацією відкладено, але без жодного способу повернутися нова сцена або видаляє попередню, або ховає її. У дизайні Codex є макет 18 «Projects · open or create» — простий діалог зі списком і кнопкою створення.
+Anya "gets a scene every day", so a second scene is a normal scenario. The assignment: "nothing is lost". A scene catalog with search and pagination is postponed, but without any way to go back, a new scene either deletes the previous one or hides it. The Codex design has mockup 18 "Projects · open or create" — a simple dialog with a list and a create button.
 
-## Чинники рішення
+## Decision Drivers
 
-- Попередні сцени не губляться й доступні з UI.
-- Після перезавантаження відкривається та сама сцена.
-- Мінімум коду.
+- Previous scenes are not lost and are reachable from the UI.
+- After a reload, the same scene opens.
+- Minimal code.
 
-## Розглянуті варіанти
+## Considered Options
 
-1. **Одна сцена:** «New scene» видаляє поточну з підтвердженням — явна втрата даних.
-2. **«New scene» відкриває порожній стан**, стара лишається в БД без доступу з UI.
-3. **Мінімальний перемикач** за макетом 18.
-4. **Повний каталог** із пошуком і пагінацією — 1+ год.
+1. **One scene:** "New scene" deletes the current one after a confirmation — explicit data loss.
+2. **"New scene" opens an empty state**, the old one stays in the DB with no access from the UI.
+3. **A minimal switcher** based on mockup 18.
+4. **A full catalog** with search and pagination — 1+ h.
 
-## Рішення
+## Decision Outcome
 
-**Обрано варіант 3**, бо за ~25 хв нічого не губиться, а макет уже є.
+**Chosen option: 3**, because for ~25 min nothing is lost, and the mockup already exists.
 
-- Діалог MUI «Scenes» (у макеті «Projects» — перейменовано, бо проєкт у нас і є сцена): у кожному рядку назва з першого рядка сцени («INT. ROOFTOP RESTAURANT — EVENING» → «Rooftop restaurant»; якщо не вийшло — «Untitled scene · дата») і прогрес «N shots · M approved»; угорі — «New scene».
-- Поточна сцена — в URL `?scene=id`.
-- Черга й генерації спільні для всіх сцен: перемикання їх не зупиняє.
+- An MUI "Scenes" dialog (the mockup says "Projects" — renamed, because for us a project is a scene): each row shows a name from the scene's first line ("INT. ROOFTOP RESTAURANT — EVENING" → "Rooftop restaurant"; if that fails — "Untitled scene · date") and the progress "N shots · M approved"; "New scene" at the top.
+- The current scene is in the URL as `?scene=id`.
+- The queue and generations are shared by all scenes: switching does not stop them.
 
-## Наслідки
+## Consequences
 
-- Добре: виконує «нічого не губиться»; дешево.
-- Погано: немає пошуку, пагінації, видалення й перейменування; при сотнях сцен список стане незручним.
-- Переглянути, коли: сцен стає більше кількох десятків або з'являються кілька користувачів — тоді повний каталог (у backlog).
+- Good: delivers "nothing is lost"; cheap.
+- Bad: no search, pagination, deletion, or renaming; with hundreds of scenes the list becomes awkward.
+- Revisit when: there are more than a few dozen scenes or several users appear — then a full catalog (in the backlog).
 
-## Посилання
+## More Information
 
-- `docs/design-review.md` — макет 18.
+- `docs/design-review.md` — mockup 18.

@@ -4,42 +4,42 @@ date: 2026-12-17
 deciders: anastasiia-bilska
 ---
 
-# ADR-012: Fastify і npm workspaces `client` / `server` / `shared`
+# ADR-012: Fastify and npm workspaces `client` / `server` / `shared`
 
-Записано 2026-12-17 за рішенням попередньої сесії.
+Recorded 2026-12-17 from a decision made in the previous session.
 
-## Контекст і проблема
+## Context and Problem Statement
 
-ТЗ: TypeScript, React + Vite, Node.js з Fastify або Express, запуск `npm install && npm run dev`; оцінюють, «чи окремо логіка від інтерфейсу». Правила валідації шота потрібні і серверу (перевірка відповіді LLM), і клієнту (лічильник слів і помилки полів при редагуванні).
+The assignment: TypeScript, React + Vite, Node.js with Fastify or Express, started with `npm install && npm run dev`; reviewers check "whether the logic is separate from the interface". The shot validation rules are needed both by the server (to check the LLM response) and by the client (word counter and field errors while editing).
 
-## Чинники рішення
+## Decision Drivers
 
-- Один набір правил для сервера й клієнта.
-- Бізнес-логіка відокремлена від UI й HTTP.
-- Один `npm install` і один `npm run dev` з кореня.
+- One set of rules for the server and the client.
+- Business logic separate from the UI and HTTP.
+- One `npm install` and one `npm run dev` from the root.
 
-## Розглянуті варіанти
+## Considered Options
 
-1. **Express + один пакет** — найзвичніше; спільний код — через відносні імпорти між теками клієнта й сервера.
+1. **Express + a single package** — the most familiar; shared code goes through relative imports between the client and server folders.
 2. **Fastify + npm workspaces** (`client`, `server`, `shared`).
-3. **Fastify + Turborepo / pnpm** — зайвий інструмент і ризик для запуску «`npm install`».
+3. **Fastify + Turborepo / pnpm** — an extra tool and a risk for the "`npm install`" start.
 
-## Рішення
+## Decision Outcome
 
-**Обрано варіант 2**, бо workspaces — вбудована можливість npm без додаткових інструментів, а `shared` робить спільні правила явними.
+**Chosen option: 2**, because workspaces are built into npm with no extra tools, and `shared` makes the shared rules explicit.
 
-- `shared`: Zod-схеми, правила (тривалість, слова, персонажі, дослівність), лічильник слів, збирання промпту картинки — чисті функції без I/O.
-- `server`: Fastify, LLM-клієнт, пул генерацій, `db.ts`; бізнес-логіка в сервісах, маршрути лише викликають їх.
-- `client`: React + Vite + MUI; Vite proxy для `/api`.
-- Кореневий `npm run dev` запускає сервер і клієнт разом. Розділення спільних і серверних валідаторів дозволяє ручне редагування реплік без вимоги дослівності початкового діалогу.
-- Fastify: вбудована валідація схем і `inject` для інтеграційних тестів без мережі.
+- `shared`: Zod schemas, rules (duration, words, characters, verbatim dialogue), word counter, image prompt builder — pure functions with no I/O.
+- `server`: Fastify, LLM client, generation pool, `db.ts`; business logic lives in services, routes only call them.
+- `client`: React + Vite + MUI; Vite proxy for `/api`.
+- The root `npm run dev` starts the server and the client together. Splitting shared and server-only validators lets lines be edited by hand without requiring them to match the original dialogue verbatim.
+- Fastify: built-in schema validation and `inject` for integration tests without a network.
 
-## Наслідки
+## Consequences
 
-- Добре: одне джерело правил; логіку видно окремо від UI; інтеграційні тести через `inject`.
-- Погано: налаштування workspaces і TypeScript-посилань між пакетами займає час; запуск двох процесів одним скриптом потребує невеликої утиліти або `npm run --workspaces`.
-- Переглянути, коли: пакетів стає багато або потрібне кешування збірок — тоді інструмент монорепо.
+- Good: one source of rules; the logic is visibly separate from the UI; integration tests via `inject`.
+- Bad: setting up workspaces and TypeScript references between packages takes time; starting two processes from one script needs a small utility or `npm run --workspaces`.
+- Revisit when: there are many packages or build caching is needed — then a monorepo tool.
 
-## Посилання
+## More Information
 
-- ADR-005 (тести), ADR-006 (контракт шота), ADR-011 (`db.ts`).
+- ADR-005 (tests), ADR-006 (shot contract), ADR-011 (`db.ts`).

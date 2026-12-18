@@ -4,48 +4,48 @@ date: 2026-12-17
 deciders: anastasiia-bilska
 ---
 
-# ADR-020: Реалізація шарами з межею відсікання ~8 год і переліком незробленого в README
+# ADR-020: Implementation in tiers with a ~8 h cutoff and a list of what is not done in the README
 
-## Контекст і проблема
+## Context and Problem Statement
 
-Погоджені рішення (ADR 002–019) разом дають ~9,5–10 год роботи. Орієнтир ТЗ — 6–8 год. Крім того, ТЗ прямо радить: краще зробити менше, але добре, і написати в README, що не зроблено й чому. Вирізати рішення до початку роботи означає втратити їх і тоді, коли час лишиться. Якщо ж реалізувати все без порядку, є ризик здати напівзроблені фічі й README, що не збігається з кодом.
+The agreed decisions (ADR 002–019) together add up to ~9.5–10 h of work. The assignment's guideline is 6–8 h. Also, the assignment directly advises: better to do less but do it well, and write in the README what is not done and why. Cutting decisions before starting means losing them even if time is left. But implementing everything in no particular order risks submitting half-done features and a README that does not match the code.
 
-## Чинники рішення
+## Decision Drivers
 
-- Робочий наскрізний шлях з ТЗ важливіший за додаткові фічі.
-- Документи не можна стиснути: критерій «Код і чесність» карає за README, що розходиться з кодом.
-- Кожен шар має закінчуватися робочим застосунком, щоб здачу можна було зупинити на будь-якій межі.
-- Порядок додаткових фіч визначається їхньою цінністю для оцінки.
+- A working end-to-end path from the assignment matters more than extra features.
+- The docs cannot be squeezed: the "Code and honesty" criterion penalizes a README that drifts from the code.
+- Each tier must end with a working app, so the submission can stop at any boundary.
+- The order of extra features is set by their value for the evaluation.
 
-## Розглянуті варіанти
+## Considered Options
 
-1. **Реалізувати все, як погоджено** (~9,5–10 год). Виходимо за орієнтир, і є ризик, що документи підуть у кінці поспіхом.
-2. **Вирізати рівні 2–3 зараз.** Укладаємося в час, але втрачаємо фічі навіть тоді, коли час лишається.
-3. **Шари за пріоритетом, документи як окремий резерв, межа ~8 год.**
+1. **Implement everything as agreed** (~9.5–10 h). We go over the guideline, and there is a risk the docs get rushed at the end.
+2. **Cut Tiers 2–3 now.** We fit the time, but lose features even when time is left.
+3. **Tiers by priority, docs as a separate reserve, a ~8 h cutoff.**
 
-## Рішення
+## Decision Outcome
 
-**Обрано варіант 3.** Він тримає здачу в орієнтирі й не викидає рішень заздалегідь.
+**Chosen option: 3.** It keeps the submission within the guideline and does not throw decisions away in advance.
 
-| Порядок | Шар | Склад | ~Час |
+| Order | Tier | Contents | ~Time |
 |---|---|---|---|
-| 1 | Рівень 0 — вимоги ТЗ | Монорепо, БД, опитування; розбиття: 4 правила, цикл 1+2, підсумок спроб, ключ і помилки, `extras`; симулятор, пул, відновлення; дошка: список і панель, статуси, дублі, повтор, апрув, редагування з блокуванням, прогрес, «Generate all»; порожній стан, очікування, помилки без стрибків; E2E | ~6 год |
-| 2 | Документи — резерв, не скорочується | README (запуск, архітектура), AGENT_LOG, `.env.example`, `smoke:llm`, перевірка `npm install && npm run dev` на чистій теці | ~1 год |
-| 3 | Рівень 1 | Перевірка дослівності діалогу (ADR-017), мініатюри в рядках (ADR-008), «Retry failed» | ~40 хв |
-| 4 | Рівень 2 | `title`, `shot_type`, `setting` (ADR-006); чернетки в localStorage (ADR-004); перемикач сцен (ADR-010) | ~1 год |
-| 5 | Рівень 3 | Промпт картинки і згорнутий блок з ним; «Remove approval» (ADR-016) | ~35 хв |
+| 1 | Tier 0 — the assignment's requirements | Monorepo, DB, polling; split: 4 rules, 1+2 loop, attempt summary, key and errors, `extras`; simulator, pool, recovery; board: list and panel, statuses, takes, retry, approval, editing with locking, progress, "Generate all"; empty state, waiting, errors without layout jumps; E2E | ~6 h |
+| 2 | Docs — reserve, not cut | README (setup, architecture), AGENT_LOG, `.env.example`, `smoke:llm`, checking `npm install && npm run dev` in a clean folder | ~1 h |
+| 3 | Tier 1 | Verbatim dialogue check (ADR-017), thumbnails in rows (ADR-008), "Retry failed" | ~40 min |
+| 4 | Tier 2 | `title`, `shot_type`, `setting` (ADR-006); drafts in localStorage (ADR-004); scene switcher (ADR-010) | ~1 h |
+| 5 | Tier 3 | Image prompt and a collapsed block with it; "Remove approval" (ADR-016) | ~35 min |
 
-- Після 1 і 2 межа — ~8 год роботи загалом. Рівні 1–3 робимо по порядку, доки не досягнемо межі.
-- Документи пишемо після рівня 0, ще до рівнів 1–3. Кожну наступну фічу додаємо в README разом з кодом.
-- Усе, що не встигли, чесно перелічуємо в README: «не реалізовано через час», з посиланням на ADR.
-- Фіча або зроблена повністю разом з тестами, або не почата. Напівзроблене не здаємо.
+- After 1 and 2, the cutoff is ~8 h of work in total. Tiers 1–3 are done in order until we reach the cutoff.
+- The docs are written after Tier 0, before Tiers 1–3. Each next feature is added to the README together with the code.
+- Everything we did not get to is honestly listed in the README: "not implemented due to time", with a link to the ADR.
+- A feature is either fully done with tests, or not started. Nothing half-done is submitted.
 
-## Наслідки
+## Consequences
 
-- Добре: рецензент отримує робочий наскрізний шлях і README, який збігається з кодом. Здачу можна зупинити на будь-якому шарі.
-- Погано: рівні 2–3 можуть не потрапити в здачу, хоча на них є ADR зі статусом Accepted. Розбіжність між ADR і кодом пояснюємо в README.
-- Переглянути, коли: рівень 0 займе помітно більше ~6 год. Тоді переглядаємо його склад, а не скорочуємо документи.
+- Good: the reviewer gets a working end-to-end path and a README that matches the code. The submission can stop at any tier.
+- Bad: Tiers 2–3 may not make it into the submission, even though they have ADRs with status Accepted. The gap between the ADRs and the code is explained in the README.
+- Revisit when: Tier 0 takes noticeably more than ~6 h. Then we revisit its contents rather than cut the docs.
 
-## Посилання
+## More Information
 
-- ADR 004, 006, 008, 010, 016, 017; робочі нотатки (не в репозиторії); ТЗ, розділ про README.
+- ADR 004, 006, 008, 010, 016, 017; working notes (not in the repo); the assignment, the section about the README.

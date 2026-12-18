@@ -4,44 +4,44 @@ date: 2026-12-18
 deciders: anastasiia-bilska
 ---
 
-# ADR-026: Фронтенд за Feature-Sliced Design без шарів `pages` і `processes`
+# ADR-026: Frontend on Feature-Sliced Design without the `pages` and `processes` layers
 
-## Контекст і проблема
+## Context and Problem Statement
 
-Клієнт — одна сторінка приблизно з 12 компонентів (ADR-008): шапка, список шотів, панель шота, дублі, редактор, введення сцени. Вимога: фронтенд модульний, кожен тест лежить у модулі, до якого належить. План описував плаский `client/src/components/`, що цю вимогу не виконує.
+The client is one page of about 12 components (ADR-008): header, shot list, shot panel, takes, editor, scene input. The requirement: the frontend is modular, and each test lives in the module it belongs to. The plan described a flat `client/src/components/`, which does not meet this requirement.
 
-## Чинники рішення
+## Decision Drivers
 
-- Тест поруч із модулем, який він перевіряє.
-- Зрозумілі правила, хто кого імпортує.
-- Структура, яку рецензент упізнає.
-- Мінімум тек і церемонії для маленького застосунку.
+- A test sits next to the module it checks.
+- Clear rules on who imports whom.
+- A structure the reviewer will recognize.
+- Minimum folders and ceremony for a small app.
 
-## Розглянуті варіанти
+## Considered Options
 
-1. **Модулі за зонами екрана** (`app`, `scene`, `board`, `shot`). Найменше тек, але правила імпорту власні, і `app` стає спільним вузлом для всіх.
-2. **Повний FSD** з усіма шарами. Упізнаваний стандарт, але `pages` для однієї сторінки порожній, а `processes` у FSD застарів.
-3. **FSD без `pages` і `processes`.** Шари `app` → `widgets` → `features` → `entities` → `shared`.
+1. **Modules by screen area** (`app`, `scene`, `board`, `shot`). The fewest folders, but the import rules are home-made, and `app` becomes a shared hub for everything.
+2. **Full FSD** with all layers. A recognizable standard, but `pages` is empty for a single page, and `processes` is deprecated in FSD.
+3. **FSD without `pages` and `processes`.** Layers `app` → `widgets` → `features` → `entities` → `shared`.
 
-## Рішення
+## Decision Outcome
 
-**Обрано варіант 3.** Він дає стандартне правило «шар імпортує лише нижчі шари» і тести в слайсі, без шарів, які тут нічого не містять.
+**Chosen option: 3.** It gives the standard rule "a layer imports only lower layers" and tests in the slice, without layers that would hold nothing here.
 
-- `app/` — провайдери, тема, `App`.
-- `widgets/` — великі блоки екрана: шапка дошки, список шотів, панель шота.
-- `features/` — дії користувача: розбиття сцени, генерація, правка шота, апрув.
-- `entities/` — дошка (знімок і опитування), шот, дубль.
-- `shared/` — HTTP-клієнт `api`, банер зв'язку, утиліти.
-- Кожен слайс відкриває назовні лише свій `index.ts`. Тести лежать у теці слайса.
-- Межі шарів перевіряємо на ревʼю, без плагіна для ESLint — без нової залежності.
+- `app/` — providers, theme, `App`.
+- `widgets/` — large screen blocks: board header, shot list, shot panel.
+- `features/` — user actions: scene split, generation, shot edit, approval.
+- `entities/` — board (snapshot and polling), shot, take.
+- `shared/` — the `api` HTTP client, the connection banner, utilities.
+- Each slice exposes only its `index.ts`. Tests live in the slice's folder.
+- Layer boundaries are checked in review, without an ESLint plugin, so no new dependency.
 
-## Наслідки
+## Consequences
 
-- Добре: зрозуміло, куди йде нова річ і хто від кого залежить; тести поруч із кодом.
-- Погано: приблизно вдвічі більше тек і файлів `index.ts`, ніж у варіанті 1.
-- Погано: `client/src/shared` легко сплутати з пакетом `@studio/shared`.
-- Переглянути, коли: з'являться другий маршрут (тоді додаємо `pages`) або порушення меж на ревʼю (тоді плагін для ESLint).
+- Good: it is clear where a new thing goes and who depends on whom; tests sit next to the code.
+- Bad: roughly twice as many folders and `index.ts` files as in option 1.
+- Bad: `client/src/shared` is easy to confuse with the `@studio/shared` package.
+- Revisit when: a second route appears (then we add `pages`) or boundary violations show up in review (then an ESLint plugin).
 
-## Посилання
+## More Information
 
 - ADR-005, ADR-008; Feature-Sliced Design, https://feature-sliced.design.

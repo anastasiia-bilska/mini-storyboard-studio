@@ -4,40 +4,40 @@ date: 2026-12-17
 deciders: anastasiia-bilska
 ---
 
-# ADR-025: `.npmrc` з `engine-strict=true` — зупиняти встановлення на старому Node
+# ADR-025: `.npmrc` with `engine-strict=true` — stop the install on an old Node
 
-Уточнює ADR-011.
+Refines ADR-011.
 
-## Контекст і проблема
+## Context and Problem Statement
 
-ADR-011 обрав вбудований `node:sqlite`, якому потрібен Node ≥ 22.13, і задав `engines: { "node": ">=22.13" }`. Проте за замовчуванням npm щодо `engines` лише попереджає. На Node 20 `npm install` пройде, а `npm run dev` впаде з незрозумілою помилкою `No such built-in module: node:sqlite`. ТЗ жорстко вимагає, щоб `npm install && npm run dev` стартувало без помилок.
+ADR-011 chose the built-in `node:sqlite`, which needs Node ≥ 22.13, and set `engines: { "node": ">=22.13" }`. But by default npm only warns about `engines`. On Node 20, `npm install` passes, and then `npm run dev` fails with the unclear error `No such built-in module: node:sqlite`. The assignment strictly requires `npm install && npm run dev` to start without errors.
 
-## Чинники рішення
+## Decision Drivers
 
-- Рецензент має одразу зрозуміти, що не так і що зробити.
-- Мінімум коду.
-- Збій має статися на першому кроці, а не посеред роботи.
+- The reviewer should understand right away what is wrong and what to do.
+- Minimum code.
+- The failure should happen at the first step, not in the middle of the work.
 
-## Розглянуті варіанти
+## Considered Options
 
-1. **Лишити як є.** На Node 20 незрозуміла помилка на `dev`.
-2. **Перевіряти версію на старті сервера.** 3 рядки коду, але збій лише на `dev`.
-3. **`.npmrc` у корені з `engine-strict=true`.** Один рядок конфігурації.
+1. **Leave it as is.** On Node 20, an unclear error on `dev`.
+2. **Check the version at server start.** 3 lines of code, but the failure only happens on `dev`.
+3. **`.npmrc` in the root with `engine-strict=true`.** One line of config.
 
-## Рішення
+## Decision Outcome
 
-**Обрано варіант 3.** Він закриває ризик одним рядком: `npm install` на Node < 22.13 одразу зупиняється з помилкою `EBADENGINE`, у якій названо потрібну версію.
+**Chosen option: 3.** It covers the risk with one line: `npm install` on Node < 22.13 stops right away with an `EBADENGINE` error that names the required version.
 
-- `.npmrc` у корені монорепо: `engine-strict=true`.
-- `engines` (`>=22.13`) і `.nvmrc` (`24`) лишаються за ADR-011. У README розділ про запуск починається з вимоги до версії Node.
-- Під час перевірки встановлення на чистій теці (ADR-020, документи) перевіряємо й те, що на Node 20 справді з'являється зрозуміла помилка.
+- `.npmrc` in the monorepo root: `engine-strict=true`.
+- `engines` (`>=22.13`) and `.nvmrc` (`24`) stay as per ADR-011. In the README, the section on running the app starts with the Node version requirement.
+- When checking the install in a clean folder (ADR-020, docs), we also check that Node 20 really gives a clear error.
 
-## Наслідки
+## Consequences
 
-- Добре: зрозуміла помилка ще на встановленні, коду нуль.
-- Погано: на старому Node застосунок не встановлюється взагалі. Але без `node:sqlite` він однаково не працював би.
-- Переглянути, коли: перейдемо з `node:sqlite` на `better-sqlite3` (ADR-011, «Переглянути, коли»). Тоді переглядаємо і вимоги до версії Node.
+- Good: a clear error already at install time, zero code.
+- Bad: on an old Node the app does not install at all. But without `node:sqlite` it would not work anyway.
+- Revisit when: we move from `node:sqlite` to `better-sqlite3` (ADR-011, "Revisit when"). Then we also revisit the Node version requirements.
 
-## Посилання
+## More Information
 
-- ADR-011, ADR-020; ТЗ, розділ «Що треба здати».
+- ADR-011, ADR-020; the assignment, section "What to submit".

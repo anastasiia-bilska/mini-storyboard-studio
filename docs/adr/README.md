@@ -1,42 +1,42 @@
 # Architecture Decision Records — Mini Storyboard Studio
 
-Кожне погоджене рішення — окремий ADR (MADR, мінімальний). Статуси: `Proposed`, `Accepted` (після цього рішення не редагується — замість нього пишеться новий ADR), `Superseded by ADR-NNN`, `Deprecated`.
+Each agreed decision is a separate ADR (MADR, minimal). Statuses: `Proposed`, `Accepted` (after that the decision is not edited; a new ADR is written instead), `Superseded by ADR-NNN`, `Deprecated`.
 
-## Індекс
+## Index
 
-| ID | Назва | Статус | Дата |
+| ID | Title | Status | Date |
 |---|---|---|---|
-| [001](001-material-ui.md) | Material UI як бібліотека компонентів (у попередній сесії; виправити назву пакета на `@mui/material`; щодо теми частково замінено ADR-009) | Accepted | — |
-| [002](002-polling-instead-of-sse.md) | Оновлювати дошку опитуванням, а не через SSE | Accepted | 2026-12-17 |
-| [003](003-lock-shot-editing-during-generation.md) | Блокувати редагування шота, поки в нього є активний дубль | Accepted | 2026-12-17 |
-| [004](004-drafts-in-localstorage.md) | Зберігати незбережені чернетки в localStorage і не пускати їх у генерацію | Accepted | 2026-12-17 |
-| [005](005-test-strategy.md) | Vitest для логіки, React Testing Library для чернеток і один E2E на Playwright | Accepted | 2026-12-17 |
-| [006](006-llm-shot-contract.md) | Контракт шота від LLM: правила ТЗ, необов'язкові поля, перевірка діалогу по порядку | Accepted | 2026-12-17 |
-| [007](007-llm-errors-minimum.md) | Мінімальна обробка помилок LLM — без автоповторів та історії спроб | Accepted; частково Superseded by 019 | 2026-12-17 |
-| [008](008-list-and-panel-layout.md) | Список шотів з мініатюрами + панель обраного шота замість сітки карток | Accepted | 2026-12-17 |
-| [009](009-dark-theme-only.md) | Лише стандартна темна тема MUI, без перемикача | Accepted | 2026-12-17 |
-| [010](010-minimal-scene-switcher.md) | Мінімальний перемикач сцен замість каталогу | Accepted | 2026-12-17 |
-| [011](011-sqlite-via-node-sqlite.md) | SQLite через вбудований `node:sqlite` за одним модулем `db.ts` | Accepted | 2026-12-17 |
-| [012](012-fastify-npm-workspaces.md) | Fastify і npm workspaces `client` / `server` / `shared` | Accepted | 2026-12-17 |
-| [013](013-gemini-first-provider.md) | Gemini як перший провайдер LLM, застосунок працює й без ключа | Accepted | 2026-12-17 |
-| [014](014-llm-correction-loop.md) | Цикл виправлень «1 + 2» з повним списком у продовженні розмови | Accepted | 2026-12-17 |
-| [015](015-generation-pool-and-recovery.md) | FIFO-пул на три слоти з відновленням черги з БД | Accepted | 2026-12-17 |
-| [016](016-shot-takes-versions-approval.md) | Модель «шот → дублі з версією», статус з останнього дубля, апрув лише актуальної версії | Accepted; частково Superseded by 027, 031 | 2026-12-17 |
-| [017](017-scene-format-dialogue-check.md) | Перевірка дослівності діалогу лише для формату `NAME: текст` (уточнює 006) | Accepted; частково Superseded by 028 | 2026-12-17 |
-| [018](018-llm-call-parameters.md) | Параметри виклику LLM: `fetch` без SDK, JSON-схема із Zod, стандартна температура, таймаут 30 с (уточнює 013) | Accepted | 2026-12-17 |
-| [019](019-attempt-summary-with-tokens.md) | Підсумок спроб розбиття з токенами — і при успіху, і при невдачі (частково замінює 007) | Accepted | 2026-12-17 |
-| [020](020-implementation-tiers-and-cutoff.md) | Реалізація шарами з межею відсікання ~8 год і переліком незробленого в README | Accepted | 2026-12-17 |
-| [021](021-agent-log-running-notes.md) | Вести AGENT_LOG нотатками по ходу роботи, з нагадуваннями асистента | Accepted | 2026-12-17 |
-| [022](022-short-loom-from-docs-reserve.md) | Короткий Loom (1–2 хв) за сценарієм E2E, з резерву документів | Accepted | 2026-12-17 |
-| [023](023-short-submission-message.md) | Коротке повідомлення контакту при здачі, подробиці — у README | Accepted | 2026-12-17 |
-| [024](024-private-repo-public-at-submission.md) | Приватний репозиторій на `anastasiia-bilska` під час роботи, публічний при здачі | Accepted | 2026-12-17 |
-| [025](025-npm-engine-strict.md) | `.npmrc` з `engine-strict=true` — зупиняти встановлення на старому Node (уточнює 011) | Accepted | 2026-12-17 |
-| [026](026-frontend-fsd-lite.md) | Фронтенд за Feature-Sliced Design без шарів `pages` і `processes` | Accepted | 2026-12-18 |
-| [027](027-status-from-current-version-takes.md) | Статус шота й «Generate all» рахуються лише за дублями поточної версії (частково замінює 016) | Accepted | 2026-12-18 |
-| [028](028-unknown-speaker-warning.md) | Невідомий мовець — попередження з пропуском перевірки дослівності, а не 400 (частково замінює 017) | Accepted | 2026-12-18 |
-| [029](029-shot-reorder.md) | Порядок шотів змінюється в режимі перестановки списку (`PUT /api/scenes/:id/order`) | Accepted | 2026-12-18 |
-| [030](030-scene-preview.md) | Scene preview — покадровий перегляд сцени за тривалістю шотів | Accepted | 2026-12-18 |
-| [031](031-approve-takes-before-edit.md) | Дубль до правки можна апрувнути; він показує свій текст (частково замінює 016) | Accepted | 2026-12-18 |
-| [032](032-toasts-bottom-right.md) | Сповіщення — у правому нижньому куті; Activity — новини відкритої сцени | Accepted | 2026-12-18 |
+| [001](001-material-ui.md) | Material UI as the component library (from the previous session; fix the package name to `@mui/material`; partially superseded by ADR-009 regarding the theme) | Accepted | — |
+| [002](002-polling-instead-of-sse.md) | Update the board by polling, not via SSE | Accepted | 2026-12-17 |
+| [003](003-lock-shot-editing-during-generation.md) | Lock shot editing while the shot has an active take | Accepted | 2026-12-17 |
+| [004](004-drafts-in-localstorage.md) | Keep unsaved drafts in localStorage and keep them out of generation | Accepted | 2026-12-17 |
+| [005](005-test-strategy.md) | Vitest for logic, React Testing Library for drafts, and one E2E on Playwright | Accepted | 2026-12-17 |
+| [006](006-llm-shot-contract.md) | The LLM shot contract: the assignment's rules, optional fields, in-order dialogue check | Accepted | 2026-12-17 |
+| [007](007-llm-errors-minimum.md) | Minimal LLM error handling: no automatic retries and no attempt history | Accepted; partially Superseded by 019 | 2026-12-17 |
+| [008](008-list-and-panel-layout.md) | A shot list with thumbnails + a selected-shot panel instead of a card grid | Accepted | 2026-12-17 |
+| [009](009-dark-theme-only.md) | Only the standard MUI dark theme, no switcher | Accepted | 2026-12-17 |
+| [010](010-minimal-scene-switcher.md) | A minimal scene switcher instead of a catalog | Accepted | 2026-12-17 |
+| [011](011-sqlite-via-node-sqlite.md) | SQLite via the built-in `node:sqlite` behind a single `db.ts` module | Accepted | 2026-12-17 |
+| [012](012-fastify-npm-workspaces.md) | Fastify and npm workspaces `client` / `server` / `shared` | Accepted | 2026-12-17 |
+| [013](013-gemini-first-provider.md) | Gemini as the first LLM provider; the app also works without a key | Accepted | 2026-12-17 |
+| [014](014-llm-correction-loop.md) | A "1 + 2" correction loop with the full list in the continued conversation | Accepted | 2026-12-17 |
+| [015](015-generation-pool-and-recovery.md) | A FIFO pool of three slots with queue recovery from the DB | Accepted | 2026-12-17 |
+| [016](016-shot-takes-versions-approval.md) | The "shot → takes with a version" model, status from the latest take, approval of the current version only | Accepted; partially Superseded by 027, 031 | 2026-12-17 |
+| [017](017-scene-format-dialogue-check.md) | Verbatim dialogue check only for the `NAME: text` format (refines 006) | Accepted; partially Superseded by 028 | 2026-12-17 |
+| [018](018-llm-call-parameters.md) | LLM call parameters: `fetch` without an SDK, JSON schema from Zod, default temperature, 30 s timeout (refines 013) | Accepted | 2026-12-17 |
+| [019](019-attempt-summary-with-tokens.md) | A summary of split attempts with tokens, on both success and failure (partially supersedes 007) | Accepted | 2026-12-17 |
+| [020](020-implementation-tiers-and-cutoff.md) | Implementation in tiers with a cutoff of ~8 h and a list of what was not done in the README | Accepted | 2026-12-17 |
+| [021](021-agent-log-running-notes.md) | Keep AGENT_LOG as running notes during the work, with reminders from the assistant | Accepted | 2026-12-17 |
+| [022](022-short-loom-from-docs-reserve.md) | A short Loom (1–2 min) following the E2E script, from the docs reserve | Accepted | 2026-12-17 |
+| [023](023-short-submission-message.md) | A short message to the contact at submission, details in the README | Accepted | 2026-12-17 |
+| [024](024-private-repo-public-at-submission.md) | A private repository on `anastasiia-bilska` during the work, public at submission | Accepted | 2026-12-17 |
+| [025](025-npm-engine-strict.md) | `.npmrc` with `engine-strict=true`: stop installation on an old Node (refines 011) | Accepted | 2026-12-17 |
+| [026](026-frontend-fsd-lite.md) | Frontend with Feature-Sliced Design without the `pages` and `processes` layers | Accepted | 2026-12-18 |
+| [027](027-status-from-current-version-takes.md) | Shot status and "Generate all" count only takes of the current version (partially supersedes 016) | Accepted | 2026-12-18 |
+| [028](028-unknown-speaker-warning.md) | An unknown speaker is a warning that skips the verbatim check, not a 400 (partially supersedes 017) | Accepted | 2026-12-18 |
+| [029](029-shot-reorder.md) | Shot order is changed in the list's reorder mode (`PUT /api/scenes/:id/order`) | Accepted | 2026-12-18 |
+| [030](030-scene-preview.md) | Scene preview: a shot-by-shot view of the scene by shot duration | Accepted | 2026-12-18 |
+| [031](031-approve-takes-before-edit.md) | A take from before an edit can be approved; it shows its own text (partially supersedes 016) | Accepted | 2026-12-18 |
+| [032](032-toasts-bottom-right.md) | Notifications go in the bottom right corner; Activity is the news of the open scene | Accepted | 2026-12-18 |
 
-ADR 012–016 записано за підсумком рішень попередніх сесій. Звірити з переліком у `docs/backlog.md` попередньої сесії: якщо там інші номери або рішення, яких тут немає, — узгодити.
+ADRs 012–016 were recorded from the outcome of decisions made in previous sessions. Check them against the list in `docs/backlog.md` from the previous session: if it has different numbers or decisions that are missing here, reconcile them.

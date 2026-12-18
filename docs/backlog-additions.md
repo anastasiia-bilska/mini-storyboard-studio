@@ -1,60 +1,60 @@
-# Доповнення до backlog (2026-12-17)
+# Backlog additions (2026-12-17)
 
-Додати до `docs/backlog.md` з попередньої сесії.
+Add to `docs/backlog.md` from the previous session.
 
-## Відкладено цією сесією
+## Deferred in this session
 
-- SSE / server push замість опитування — див. ADR-002, умови перегляду там.
-- Скасування дублів у черзі (`queued`) — див. ADR-003.
-- Виправити назву пакета в `docs/adr/001-material-ui.md`: `@mui/material`, а не `@material-ui/core`.
+- SSE / server push instead of polling: see ADR-002, the revisit conditions are there.
+- Cancelling takes in the queue (`queued`): see ADR-003.
+- Fix the package name in `docs/adr/001-material-ui.md`: `@mui/material`, not `@material-ui/core`.
 
-### Якщо лишиться час (у порядку цінності)
+### If time allows (in order of value)
 
-1. Різні повідомлення для мережевої помилки, 429 (обмеження запитів) і невалідного ключа.
-2. Окрема таблиця спроб для аналітики по багатьох сценах (підсумок спроб з токенами вже є — ADR-019).
-3. Автоматичні повтори мережевих помилок (окремо від двох спроб виправлення), з backoff і обмеженням.
+1. Separate messages for a network error, 429 (rate limit), and an invalid key.
+2. A separate attempts table for analytics across many scenes (an attempt summary with tokens already exists: ADR-019).
+3. Automatic retries of network errors (separate from the two correction attempts), with backoff and a limit.
 
-### Відкладено без умов
+### Deferred unconditionally
 
-- Знімок промпту картинки в кожному дублі (зараз досить номера версії шота).
-- Другий провайдер LLM і механізм перемикання.
-- Класичний формат сценарію (Fountain / Final Draft) для перевірки дослівності діалогу, або імпорт `.fdx` / `.fountain` — див. ADR-017.
-- З дизайну Codex: зміна порядку шотів (16-reorder), програвач сцени (17, 19), мобільний вигляд (10-narrow), окремий екран 429 (14), дзвіночок і журнал активності, фільтр «All / To review», світла тема.
+- A snapshot of the image prompt in each take (the shot version number is enough for now).
+- A second LLM provider and a way to switch between them.
+- A classic screenplay format (Fountain / Final Draft) for checking dialogue is verbatim, or importing `.fdx` / `.fountain`: see ADR-017.
+- From the Codex design: shot reordering (16-reorder), the scene player (17, 19), the mobile view (10-narrow), a separate 429 screen (14), the bell and activity log, the "All / To review" filter, the light theme.
 
-## Масштаб: 8 000 креативів на добу
+## Scale: 8,000 creatives per day
 
-### Оцінка навантаження (припущення, перевірити вимірами)
+### Load estimate (assumptions, verify with measurements)
 
-| Величина | Припущення | Результат |
+| Quantity | Assumption | Result |
 |---|---|---|
-| Шотів на сцену | ~8 (у прикладі 8–10) | 64 000 шотів/добу |
-| Дублів на шот | ~2 (20% помилок + вибір) | ~130 000 генерацій/добу |
-| Робочий час | 8 год, пік ×2–3 від середнього | ~4,5 генерацій/с у середньому, ~10–15/с у пік |
-| Тривалість генерації | ~12,5 с у середньому | ~55 одночасних генерацій у середньому, ~150 у пік (закон Літтла) |
-| Виклики LLM | 1–3 на сцену | ~10–24 тис. викликів/добу — безкоштовної квоти не вистачить |
-| Ручний апрув | ~15 с на шот | ~270 людино-годин/добу ≈ 35 продюсерок на повну зміну |
+| Shots per scene | ~8 (8–10 in the example) | 64,000 shots/day |
+| Takes per shot | ~2 (20% errors + choice) | ~130,000 generations/day |
+| Working hours | 8 h, peak ×2–3 the average | ~4.5 generations/s on average, ~10–15/s at peak |
+| Generation duration | ~12.5 s on average | ~55 concurrent generations on average, ~150 at peak (Little's law) |
+| LLM calls | 1–3 per scene | ~10–24k calls/day: the free quota won't be enough |
+| Manual approval | ~15 s per shot | ~270 person-hours/day ≈ 35 producers on a full shift |
 
-Висновок: технічна частина масштабується стандартними засобами; **вузьке місце — ручний перегляд і апрув**, а не сервер.
+Conclusion: the technical side scales with standard tools; **the bottleneck is manual review and approval**, not the server.
 
-### Які рішення змінилися б
+### Which decisions would change
 
-| Тема | Тестове | За 8 000/добу |
+| Topic | The assignment | At 8,000/day |
 |---|---|---|
-| Сховище | SQLite, один процес | Postgres; кілька інстансів API |
-| Черга | Пул на 3 слоти в пам'яті + відновлення з SQLite | Надійна черга (pg-boss на Postgres або BullMQ + Redis), окремі воркери; глобальний ліміт паралельності за квотою провайдера, а не константа 3; повтори з backoff, ідемпотентність, dead-letter |
-| Справедливість | FIFO | Черга з урахуванням користувача: «Generate all» однієї продюсерки на 50 шотів не блокує інших; пріоритети |
-| Картинки | URL-заглушка | Об'єктне сховище + CDN; автовидалення неапрувнутих дублів через N днів |
-| LLM | Безкоштовний Gemini, другий провайдер пізніше | Платний тариф, обмежувач запитів під квоту, резервний провайдер, кеш за hash(сцена + персонажі + версія промпту), версіонування промптів, набір еталонних сцен для регресії, метрики помилок за кожним правилом валідації |
-| Оновлення UI | Опитування повного знімка | Опитування лишається прийнятним: навантаження росте з кількістю відкритих вкладок, а не креативів (100 вкладок × 0,5 запиту/с = 50 запитів/с); спершу ETag / курсор `since`, SSE + pub/sub — лише за потреби |
-| Користувачі | Одна, без авторизації | Авторизація, проєкти, каталог сцен із пошуком і пагінацією, оптимістичне блокування за версією шота між різними людьми |
-| Чернетки | localStorage, без очищення покинутих | Автозбереження чернеток на сервер з прив'язкою до користувача; у браузері нічого або лише в межах сесії, очищення при виході. Причина: тексти неопублікованих сценаріїв — інтелектуальна власність, не можна лишати їх відкритим текстом у профілі браузера на спільних або вкрадених ноутбуках |
-| Спостережуваність і вартість | Логи | Глибина черги, час очікування, частка помилок, вартість сцени, денний бюджет з алертами |
-| Продукт | Ручний апрув кожного шота | Зменшити ручну роботу: автоматичний попередній вибір дубля, перегляд сцени цілком, апрув пакетом |
+| Storage | SQLite, one process | Postgres; several API instances |
+| Queue | In-memory pool of 3 slots + recovery from SQLite | A durable queue (pg-boss on Postgres or BullMQ + Redis), separate workers; a global concurrency limit based on the provider quota, not the constant 3; retries with backoff, idempotency, dead-letter |
+| Fairness | FIFO | A user-aware queue: one producer's "Generate all" on 50 shots doesn't block others; priorities |
+| Images | Placeholder URL | Object storage + CDN; auto-deletion of unapproved takes after N days |
+| LLM | Free Gemini, a second provider later | Paid tier, a rate limiter sized to the quota, a fallback provider, a cache keyed by hash(scene + characters + prompt version), prompt versioning, a set of reference scenes for regression, error metrics for each validation rule |
+| UI updates | Polling a full snapshot | Polling stays acceptable: the load grows with the number of open tabs, not creatives (100 tabs × 0.5 requests/s = 50 requests/s); first ETag / a `since` cursor, SSE + pub/sub only if needed |
+| Users | One, no authentication | Authentication, projects, a scene catalog with search and pagination, optimistic locking by shot version between different people |
+| Drafts | localStorage, abandoned ones are not cleaned up | Autosaving drafts to the server, tied to the user; nothing in the browser, or only for the session, cleared on logout. Reason: the texts of unpublished scripts are intellectual property; they must not be left as plain text in the browser profile on shared or stolen laptops |
+| Observability and cost | Logs | Queue depth, wait time, error rate, cost per scene, a daily budget with alerts |
+| Product | Manual approval of every shot | Reduce manual work: automatic preselection of a take, reviewing the whole scene, batch approval |
 
-### Що лишилося б без змін
+### What would stay the same
 
-Правила валідації в `shared`, цикл «1 + 2 виправлення», модель «шот → дублі з версією й знімком промпту», блокування редагування під час генерації (ADR-003).
+The validation rules in `shared`, the "1 + 2 corrections" loop, the "shot → takes with a version and a prompt snapshot" model, locking editing during generation (ADR-003).
 
-### Перед проєктуванням виміряти
+### Measure before designing
 
-Шотів на сцену, дублів на шот, добовий і піковий профіль, реальні квоти й затримки провайдерів картинок і LLM, скільки людей робить апрув.
+Shots per scene, takes per shot, the daily and peak profile, real quotas and latencies of the image and LLM providers, how many people do the approving.

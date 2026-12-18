@@ -4,36 +4,36 @@ date: 2026-12-17
 deciders: anastasiia-bilska
 ---
 
-# ADR-009: Лише стандартна темна тема MUI, без перемикача
+# ADR-009: Only the default MUI dark theme, no switcher
 
-## Контекст і проблема
+## Context and Problem Statement
 
-ADR-001 обрав Material UI зі стандартною світлою темою. Дизайн Codex містить обидві теми (макети 20-light і 21-dark) і перемикач у шапці. Дві теми — це вдвічі більше станів для візуальної перевірки, а перемикач — ще одна річ, яку треба зберігати. Інструментом працюють із картинками й відео, де темний фон менше спотворює сприйняття кадру. Окремо: ADR-001 і карта взаємодій дизайну називають пакет «Material UI Core» — це застарілий v4 `@material-ui/core`.
+ADR-001 chose Material UI with the default light theme. The Codex design has both themes (mockups 20-light and 21-dark) and a switcher in the header. Two themes mean twice as many states to check visually, and the switcher is one more thing to persist. The tool is used with images and video, where a dark background distorts how the frame is perceived less. Separately: ADR-001 and the design's interaction map name the package "Material UI Core" — that is the outdated v4 `@material-ui/core`.
 
-## Чинники рішення
+## Decision Drivers
 
-- Мінімум роботи й перевірок.
-- Кадри 9:16 мають читатися без відволікання.
-- Стандартні компоненти без власної теми.
+- Minimum work and checks.
+- 9:16 frames must read without distraction.
+- Standard components without a custom theme.
 
-## Розглянуті варіанти
+## Considered Options
 
-1. **Лише світла (попереднє рішення в ADR-001).**
-2. **Лише темна.**
-3. **Обидві + перемикач** — як у дизайні.
+1. **Light only (the previous decision in ADR-001).**
+2. **Dark only.**
+3. **Both + a switcher** — as in the design.
 
-## Рішення
+## Decision Outcome
 
-**Обрано варіант 2**, бо одна тема — одна візуальна перевірка, а темний фон зручніший для перегляду кадрів; еталон — макет `21-dark.html`.
+**Chosen option: 2**, because one theme means one visual check, and a dark background is better for viewing frames; the reference is the `21-dark.html` mockup.
 
-`createTheme({ palette: { mode: 'dark' } })` без власних кольорів; перемикача немає. Пакет — `@mui/material` актуальної мажорної версії, не `@material-ui/core`.
+`createTheme({ palette: { mode: 'dark' } })` with no custom colors; no switcher. The package is `@mui/material` of the current major version, not `@material-ui/core`.
 
-## Наслідки
+## Consequences
 
-- Добре: менше коду й перевірок; узгоджено з еталонним макетом.
-- Погано: користувачам, яким зручніша світла тема, вибору немає.
-- Переглянути, коли: користувачі просять світлу тему або з'являється власний візуальний дизайн — тоді `prefers-color-scheme` + перемикач.
+- Good: less code and fewer checks; consistent with the reference mockup.
+- Bad: users who prefer a light theme have no choice.
+- Revisit when: users ask for a light theme or a custom visual design appears — then `prefers-color-scheme` + a switcher.
 
-## Посилання
+## More Information
 
-- ADR-001 (вибір Material UI) — назву пакета там виправити на `@mui/material`; щодо теми ADR-001 частково замінено цим ADR.
+- ADR-001 (choosing Material UI) — the package name there should be fixed to `@mui/material`; on the theme, ADR-001 is partially superseded by this ADR.

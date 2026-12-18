@@ -4,38 +4,38 @@ date: 2026-12-18
 deciders: anastasiia-bilska
 ---
 
-# ADR-029: Порядок шотів змінюється в режимі перестановки списку
+# ADR-029: Shot order is changed in a list reorder mode
 
-## Контекст і проблема
+## Context and Problem Statement
 
-У макеті 16-reorder Аня переставляє шоти: перетягує рядок або тисне «вгору / вниз». У ТЗ цього немає, тому функцію відклали. Тепер час є, і Аня вирішила її зробити. Треба вирішити, як зберігати порядок, щоб не загубити дублі й апруви.
+In mockup 16-reorder, Anya reorders shots: she drags a row or presses "up / down". The assignment does not include this, so the feature was postponed. Now there is time, and Anya decided to build it. We need to decide how to store the order without losing takes and approvals.
 
-## Чинники рішення
+## Decision Drivers
 
-- Id шота, дублі й апрув не змінюються після перестановки.
-- Номер шота (`n`) завжди 1…N без пропусків.
-- Перестановку можна зробити й без миші.
+- The shot id, takes, and approval do not change after reordering.
+- The shot number (`n`) is always 1…N with no gaps.
+- Reordering can be done without a mouse.
 
-## Розглянуті варіанти
+## Considered Options
 
-1. **`PUT /api/scenes/:id/order` з повним списком id.** Сервер перевіряє, що там кожен шот сцени рівно раз, і в одній транзакції переписує `n`.
-2. **`PATCH` одного шота з новою позицією.** Менше даних, але сервер мусить зсувати сусідів, а дві паралельні зміни можуть дати пропуски.
-3. **Окреме поле порядку (`position`) поруч із `n`.** Зайва сутність: `n` і так задає порядок.
+1. **`PUT /api/scenes/:id/order` with the full list of ids.** The server checks that every shot of the scene is there exactly once and rewrites `n` in one transaction.
+2. **`PATCH` of one shot with a new position.** Less data, but the server has to shift the neighbors, and two parallel changes can leave gaps.
+3. **A separate order field (`position`) next to `n`.** An extra entity: `n` already defines the order.
 
-## Рішення
+## Decision Outcome
 
-**Обрано варіант 1**: один запит і одна транзакція, а порядок завжди повний.
+**Chosen option: 1**: one request and one transaction, and the order is always complete.
 
-- Режим вмикає іконка в заголовку списку. У режимі в кожного рядка є ручка для перетягування (нативний HTML5 drag-and-drop, без нової залежності) і кнопки «Move up / down».
-- Поки триває перестановка, вкладка «To review» вимкнена: переставляють увесь список.
-- Неповний список або повтор id — 400, невідома сцена — 404.
+- An icon in the list header turns the mode on. In this mode each row has a drag handle (native HTML5 drag-and-drop, no new dependency) and "Move up / down" buttons.
+- While reordering is in progress, the "To review" tab is disabled: the whole list is reordered.
+- An incomplete list or a repeated id is a 400; an unknown scene is a 404.
 
-## Наслідки
+## Consequences
 
-- Добре: id, дублі й апруви лишаються на місці, змінюється лише `n`.
-- Погано: перетягування мишею не працює на сенсорних екранах; там лишаються кнопки «вгору / вниз».
-- Переглянути, коли: шотів у сцені стане так багато, що повний список у запиті стане завеликим (зараз ліміт 100).
+- Good: ids, takes, and approvals stay in place; only `n` changes.
+- Bad: mouse dragging does not work on touch screens; the "up / down" buttons remain there.
+- Revisit when: a scene has so many shots that the full list in the request gets too large (the limit is 100 now).
 
-## Посилання
+## More Information
 
-- Макет 16-reorder; ADR-008.
+- Mockup 16-reorder; ADR-008.

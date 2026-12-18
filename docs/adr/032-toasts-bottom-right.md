@@ -4,33 +4,33 @@ date: 2026-12-18
 deciders: anastasiia-bilska
 ---
 
-# ADR-032: Сповіщення — у правому нижньому куті; Activity — новини відкритої сцени
+# ADR-032: Notifications in the bottom right corner; Activity shows news of the open scene
 
-## Контекст і проблема
+## Context and Problem Statement
 
-Сповіщення («Shot 2 · Take 1 failed.» тощо) з'являються стосом поверх сторінки й не зсувають дошку (ADR-002). Стос стояв у правому верхньому куті, на 16 px від верху. Там він лягав на шапку й закривав «Scene preview» і дзвіночок. Аня вказала, що так не годиться.
+Notifications ("Shot 2 · Take 1 failed." and so on) appear as a stack on top of the page and do not shift the board (ADR-002). The stack was in the top right corner, 16 px from the top. There it overlapped the header and covered "Scene preview" and the bell. Anya pointed out that this would not do.
 
-Панель Activity збирала збої з усіх сцен за сесію. «Open shot» шукає шот лише у відкритій сцені, тож для чужих показував «Open shot 0». Однакові «Shot 2 · Take 1 failed» з двох сцен не можна було розрізнити. Підсумок розбиття додавався в кінець окремо, і порядок не читався.
+The Activity panel collected failures from all scenes in the session. "Open shot" looks for the shot only in the open scene, so for other scenes it showed "Open shot 0". Identical "Shot 2 · Take 1 failed" entries from two scenes could not be told apart. The split summary was appended at the end separately, and the order was hard to read.
 
-## Чинники рішення
+## Decision Drivers
 
-- Сповіщення не закриває кнопок, якими реагують на нього.
-- Сповіщень може бути кілька, і вони не зсувають дошку.
+- A notification does not cover the buttons used to respond to it.
+- There can be several notifications, and they do not shift the board.
 
-## Розглянуті варіанти
+## Considered Options
 
-1. **Правий верхній кут під шапкою.** Тоді стос закриває «Retry failed» і «Generate all», а їх натискають саме після збою.
-2. **Правий нижній кут.** Там у панелі шота лише текст промпту, кнопок немає.
-3. **Зсунути контент, щоб звільнити місце.** Це суперечить ADR-002: новина не зсуває дошку.
+1. **Top right corner, below the header.** Then the stack covers "Retry failed" and "Generate all", and those are exactly what gets pressed after a failure.
+2. **Bottom right corner.** There the shot panel has only the prompt text, no buttons.
+3. **Shift the content to make room.** This contradicts ADR-002: news does not shift the board.
 
-## Рішення
+## Decision Outcome
 
-**Обрано варіант 2**: стос у правому нижньому куті, на 16 px від краю, новіші знизу. Анімація та сама: виїзд збоку.
+**Chosen option: 2**: the stack is in the bottom right corner, 16 px from the edge, newest at the bottom. The animation is the same: slide in from the side.
 
-Activity показує лише новини відкритої сцени: новіші зверху, у кожного збою час. Підсумок розбиття — перша подія сцени, тож він унизу. Збій запам'ятовує свою сцену й номер шота в момент збою. Новини інших сцен не губляться: вони видні, коли ту сцену відкрити.
+Activity shows only news of the open scene: newest at the top, each failure with its time. The split summary is the scene's first event, so it is at the bottom. A failure remembers its scene and shot number at the moment of failure. News from other scenes is not lost: it is visible when that scene is opened.
 
-## Наслідки
+## Consequences
 
-- Добре: шапка й кнопки генерації завжди доступні.
-- Погано: сповіщення далі від дзвіночка, тож зв'язок «сповіщення → Activity» менш очевидний. Збій в іншій сцені не видно, поки її не відкрити.
-- Переглянути, коли: у правому нижньому куті з'являться кнопки дій.
+- Good: the header and the generation buttons are always reachable.
+- Bad: notifications are farther from the bell, so the "notification → Activity" link is less obvious. A failure in another scene is not visible until that scene is opened.
+- Revisit when: action buttons appear in the bottom right corner.

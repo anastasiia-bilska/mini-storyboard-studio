@@ -4,41 +4,41 @@ date: 2026-12-18
 deciders: anastasiia-bilska
 ---
 
-# ADR-030: Scene preview — покадровий перегляд сцени за тривалістю шотів
+# ADR-030: Scene preview — a frame-by-frame view of the scene timed by shot durations
 
-## Контекст і проблема
+## Context and Problem Statement
 
-У макетах 17 і 19 є «Scene preview» і «Preview from here»: Аня дивиться сцену від початку або від вибраного шота. У ТЗ цього немає, тому функцію відклали. Тепер час є, і Аня вирішила її зробити. Відео генератор не робить, є лише кадри 9:16.
+Mockups 17 and 19 have "Scene preview" and "Preview from here": Anya watches the scene from the start or from a chosen shot. The assignment does not include this, so the feature was postponed. Now there is time, and Anya decided to build it. The generator does not produce video, only 9:16 frames.
 
-## Чинники рішення
+## Decision Drivers
 
-- Видно, як сцена складається в часі, ще до генерації відео.
-- Шот без кадру не випадає з таймлайну.
-- Ні нових залежностей, ні змін на сервері.
+- See how the scene plays out in time, before any video is generated.
+- A shot without a frame does not drop out of the timeline.
+- No new dependencies and no server changes.
 
-## Розглянуті варіанти
+## Considered Options
 
-1. **Покадровий плеєр у діалозі.** Кожен шот тримає свій кадр стільки секунд, скільки його тривалість.
-2. **Склеювання кадрів у відео** на сервері (ffmpeg). Справжній файл, але нова залежність і час на рендер.
-3. **Сітка кадрів без часу.** Просто, але не видно ритму сцени.
+1. **A frame-by-frame player in a dialog.** Each shot holds its frame for as many seconds as its duration.
+2. **Stitching frames into a video** on the server (ffmpeg). A real file, but a new dependency and render time.
+3. **A grid of frames without timing.** Simple, but the rhythm of the scene is not visible.
 
-## Рішення
+## Decision Outcome
 
-**Обрано варіант 1**: як у макеті, на клієнті, з даних, що вже є на дошці.
+**Chosen option: 1**: as in the mockup, on the client, from data already on the board.
 
-- Кадр шота — затверджений дубль, інакше останній готовий дубль поточної версії.
-- Шот без кадру показує заглушку «Waiting for a ready frame» на час своєї тривалості.
-- Є Play / Pause, Restart, повзунок позиції, «Scene sequence» для переходу до шота, «Open shot», а також «Full screen».
-- «Preview from here» у заголовку шота відкриває плеєр з цього шота.
-- «Download video» записує той самий перегляд у файл у браузері: кадри малюються на полотні 9:16, а `MediaRecorder` пише WebM (або MP4, де WebM немає). Запис іде в реальному часі, тож триває стільки, скільки сцена; на фоновій вкладці тривалості можуть трохи розтягнутися.
-- Таймер додає 0,1 с кожні 100 мс. На завантаженій вкладці він може трохи відставати, для перегляду кадрів це не важливо.
+- A shot's frame is the approved take, otherwise the latest ready take of the current version.
+- A shot without a frame shows the placeholder "Waiting for a ready frame" for its duration.
+- There are Play / Pause, Restart, a position slider, "Scene sequence" to jump to a shot, "Open shot", and "Full screen".
+- "Preview from here" in the shot header opens the player from that shot.
+- "Download video" records the same preview to a file in the browser: frames are drawn on a 9:16 canvas, and `MediaRecorder` writes WebM (or MP4 where WebM is not available). Recording runs in real time, so it takes as long as the scene; in a background tab the durations may stretch a little.
+- The timer adds 0.1 s every 100 ms. In a busy tab it may lag a little; for viewing frames this does not matter.
 
-## Наслідки
+## Consequences
 
-- Добре: Аня бачить ритм сцени й діри в ній без жодного виклику сервера.
-- Погано: це не відео з генератора; руху й звуку немає, а файл — це ті самі кадри в часі.
-- Переглянути, коли: генератор почне віддавати відео (тоді плеєр гратиме кліпи) або файл потрібен швидше чи точно за таймінгом (тоді рендер на сервері через ffmpeg).
+- Good: Anya sees the rhythm of the scene and the gaps in it without a single server call.
+- Bad: this is not video from the generator; there is no motion or sound, and the file is the same frames over time.
+- Revisit when: the generator starts returning video (then the player will play clips) or the file is needed faster or with exact timing (then server-side rendering with ffmpeg).
 
-## Посилання
+## More Information
 
-- Макети 17-preview, 19-preview-gap; ADR-016, ADR-027.
+- Mockups 17-preview, 19-preview-gap; ADR-016, ADR-027.

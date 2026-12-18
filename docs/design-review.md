@@ -1,51 +1,51 @@
-# Розбір дизайну Codex Design проти ТЗ і рішень (2026-12-17)
+# Review of the Codex Design mockups against the assignment and decisions (2026-12-17)
 
-Джерело: проєкт Codex Design «Аня · Дошка сцени», локально `http://127.0.0.1:61974/?project=41324fa9-c5c0-47a6-b99f-0d6b2d818377`, макети — `…/projects/41324fa9-c5c0-47a6-b99f-0d6b2d818377/asset/NN-*.html` (22 файли). Дизайн зроблено за **старими** рішеннями (SSE, редагування під час генерації, `cancelled`, світла + темна тема), тому частина екранів суперечить ADR-002 і ADR-003.
+Source: the Codex Design project "Anya · Scene board", locally at `http://127.0.0.1:61974/?project=41324fa9-c5c0-47a6-b99f-0d6b2d818377`, mockups at `…/projects/41324fa9-c5c0-47a6-b99f-0d6b2d818377/asset/NN-*.html` (22 files). The design follows the **old** decisions (SSE, editing during generation, `cancelled`, light + dark theme), so some screens contradict ADR-002 and ADR-003.
 
-Тема: **лише темна** (`createTheme({ palette: { mode: 'dark' } })`), без перемикача. Еталон — `21-dark.html`.
+Theme: **dark only** (`createTheme({ palette: { mode: 'dark' } })`), no switcher. Reference: `21-dark.html`.
 
-## Компонування (з `00-guide.html`)
+## Layout (from `00-guide.html`)
 
-Один робочий простір без довгого скролу: зліва список усіх шотів зі статусами, по центру фіксований прев'ю 9:16 зі смугою дублів і явним апрувом, справа деталі шота (дія, репліка, setting, каст, extras, згорнутий промпт) і редагування на місці. Угорі — прогрес «N of 9 shots approved», лічильники generating / queued / failed, «Generate all (N)», «Retry failed (N)» і банер подій із фіксованим місцем. Фонові події не перемикають обраний шот і не забирають фокус.
+One workspace with no long scrolling: on the left, the list of all shots with statuses; in the center, a fixed 9:16 preview with a strip of takes and explicit approval; on the right, shot details (action, line, setting, cast, extras, collapsed prompt) and in-place editing. At the top: progress "N of 9 shots approved", generating / queued / failed counters, "Generate all (N)", "Retry failed (N)", and an event banner in a fixed spot. Background events do not switch the selected shot and do not take focus.
 
-## Екрани
+## Screens
 
-| Макет | Що показує | Рішення |
+| Mockup | What it shows | Decision |
 |---|---|---|
-| 04-board, 21-dark | Основний робочий простір | **Реалізуємо** (темна тема) |
-| 01-empty | Порожній стан, вставка сцени, «Use example» | **Реалізуємо** |
-| 02-splitting | «AI is correcting the response · attempt 2 of 3» | **Реалізуємо** (лічильник спроб — обов'язковий мінімум) |
-| 03-validation | Помилки останньої спроби по шотах, «Try again» | **Реалізуємо** |
-| 05-error-take | Дубль 2 впав, дубль 1 актуальної версії можна апрувити | **Реалізуємо** |
-| 07-old | Дублі «Before edit», апрув заблоковано | **Реалізуємо, змінивши**: прибрати «Pending takes were cancelled» і статус Cancelled |
-| 09-complete | Усі апрувнуті, «Remove approval» | **Реалізуємо** без кнопки Scene preview |
-| 15-edit-invalid | Помилки полів чернетки (лічильник слів «18 words; maximum 15») | **Реалізуємо** — спільні валідатори з `shared` |
-| 12-provider-key | Немає / невалідний ключ | **Реалізуємо** (обов'язковий мінімум) |
-| 13-provider-down | Провайдер недоступний | **Реалізуємо як одне загальне повідомлення** з причиною для будь-якого збою виклику |
-| 14-provider-rate | 429 окремим текстом | Якщо лишиться час |
-| 06-edit | Редагування під час генерації, «Saving changes will cancel 2 pending generations» | **Змінюємо** за ADR-003: поки є queued/generating дубль, «Edit» недоступна з підказкою; попередження про скасування прибрати |
-| 08-offline | «Reconnecting…», кнопка Reconnect | **Змінюємо** за ADR-002: при невдалому опитуванні — банер «Немає зв'язку з сервером, повторюю…» без кнопки; чернетки лишаються |
-| 16-reorder | Перетягування й Move up/down | **Реалізовано** — ADR-029 |
-| 17-preview, 19-preview-gap | Програвач сцени (Play/Pause, scrub, «Preview from here») | **Реалізовано** — ADR-030 |
-| 18-projects | Каталог проєктів | **Реалізуємо мінімально** як перемикач «Scenes»: список сцен із прогресом + «New scene», сцена в URL. Пошук, пагінація, видалення — у backlog |
-| 10-narrow, 11-laptop | 390 px з Drawer, 1280 px | Мобільний **відкладаємо**; ціль — ширина від 1280 px |
-| 20-light | Світла тема | **Не робимо** — лише темна |
+| 04-board, 21-dark | Main workspace | **We build it** (dark theme) |
+| 01-empty | Empty state, scene paste, "Use example" | **We build it** |
+| 02-splitting | "AI is correcting the response · attempt 2 of 3" | **We build it** (the attempt counter is part of the required minimum) |
+| 03-validation | Per-shot errors from the last attempt, "Try again" | **We build it** |
+| 05-error-take | Take 2 failed, take 1 of the current version can be approved | **We build it** |
+| 07-old | "Before edit" takes, approval blocked | **We build it, with changes**: remove "Pending takes were cancelled" and the Cancelled status |
+| 09-complete | All approved, "Remove approval" | **We build it** without the Scene preview button |
+| 15-edit-invalid | Draft field errors (word counter "18 words; maximum 15") | **We build it**, with shared validators from `shared` |
+| 12-provider-key | Missing / invalid key | **We build it** (required minimum) |
+| 13-provider-down | Provider unavailable | **We build it as one generic message** with the reason, for any failed call |
+| 14-provider-rate | 429 as separate text | If time allows |
+| 06-edit | Editing during generation, "Saving changes will cancel 2 pending generations" | **We change it** per ADR-003: while a shot has a queued/generating take, "Edit" is unavailable with a hint; remove the cancellation warning |
+| 08-offline | "Reconnecting…", Reconnect button | **We change it** per ADR-002: when polling fails, a banner "No connection to the server, retrying…" with no button; drafts stay |
+| 16-reorder | Drag and drop and Move up/down | **Built**: ADR-029 |
+| 17-preview, 19-preview-gap | Scene player (Play/Pause, scrub, "Preview from here") | **Built**: ADR-030 |
+| 18-projects | Project catalog | **We build it minimally** as a "Scenes" switcher: a list of scenes with progress + "New scene", the scene in the URL. Search, pagination, deletion go to the backlog |
+| 10-narrow, 11-laptop | 390 px with a Drawer, 1280 px | Mobile is **deferred**; the target is widths from 1280 px |
+| 20-light | Light theme | **We don't build it**: dark only |
 
-Дрібниці з шапки: дзвіночок і журнал активності, перемикач теми, «Scene & history» як історія спроб — прибираємо або відкладаємо. Перегляд тексту сцени лишаємо (погоджено раніше).
+Small items from the header: the bell and activity log, the theme switcher, "Scene & history" as attempt history: we remove or defer them. We keep viewing the scene text (agreed earlier).
 
-## Що дизайн додає до моделі даних і рішень
+## What the design adds to the data model and decisions
 
-- **Статус «Not started»** для шота без дублів — відповідь на відкрите питання 4. Разом із чотирма з ТЗ це 5 станів у списку; `Cancelled` прибираємо.
-- **`title` шота** («Arrival», «At the table») — у схемі його немає. Варіанти: необов'язкове поле від LLM або похідне з action.
-- **`shot_type`**: у макетах `wide`, `medium`, `close_up`, `insert` — узгодити enum.
-- **Чернетки «kept in this browser»** — дизайн уже передбачає localStorage для тексту сцени й правок шота (відкрите питання 9).
-- **«Retry failed (N)»** — масовий повтор упалих; у рішеннях не обговорювали, але це той самий виклик «додати дубль». Дешево.
-- **«Remove approval»** і фільтр **«To review»** — не з ТЗ, але дешеві.
-- **«Generating · 00:42 elapsed»** без відсотків і ETA — погоджується з чесним прогресом.
-- `00-guide.html` пише «Material UI Core» — та сама застаріла назва; правильно `@mui/material`.
+- **"Not started" status** for a shot with no takes: the answer to open question 4. Together with the four from the assignment, that makes 5 states in the list; we remove `Cancelled`.
+- **Shot `title`** ("Arrival", "At the table"): the schema doesn't have it. Options: an optional field from the LLM, or derived from the action.
+- **`shot_type`**: the mockups use `wide`, `medium`, `close_up`, `insert`; agree on the enum.
+- **Drafts "kept in this browser"**: the design already assumes localStorage for the scene text and shot edits (open question 9).
+- **"Retry failed (N)"**: a bulk retry of failed shots; not discussed in the decisions, but it's the same "add a take" call. Cheap.
+- **"Remove approval"** and the **"To review"** filter: not from the assignment, but cheap.
+- **"Generating · 00:42 elapsed"** with no percentages or ETA: consistent with honest progress.
+- `00-guide.html` says "Material UI Core": the same outdated name; the correct one is `@mui/material`.
 
-## Ризик відповідності ТЗ (вирішено)
+## Risk to matching the assignment (resolved)
 
-ТЗ: «Шоти — картки по порядку. На кожній картці: статус, «Згенерувати ще раз», редагування, вибір дублів і апрув». У дизайні — список + одна відкрита панель.
+The assignment: "Shots are cards in order. Each card has: status, "Generate again", editing, take selection, and approval." The design has a list + one open panel.
 
-Рішення: лишаємо компонування дизайну й додаємо в кожен рядок списку мініатюру 9:16 у фіксованому слоті (апрувнутий дубль → останній готовий → заглушка зі статусом). Кнопки дій — лише в панелі обраного шота.
+Decision: we keep the design's layout and add to each list row a 9:16 thumbnail in a fixed slot (approved take → latest ready take → placeholder with status). Action buttons are only in the selected shot's panel.
