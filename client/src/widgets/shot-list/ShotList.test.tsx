@@ -44,3 +44,12 @@ test('the row text keeps the shot number a separate word from the duration', () 
   render(<ShotList shots={shots} selectedId="a" onSelect={vi.fn()} />);
   expect(screen.getAllByRole('listitem')[1].textContent).toMatch(/\bShot 2\b/);
 });
+
+test('every row has a thumbnail slot: the approved image, or a placeholder', () => {
+  const { container } = render(<ShotList shots={shots} selectedId="a" onSelect={vi.fn()} />);
+  const slots = screen.getAllByTestId('thumb');
+  expect(slots).toHaveLength(3);
+  expect(slots[0].querySelector('img')?.getAttribute('src')).toBe('https://img.test/t1.png');
+  expect(slots[1].querySelector('img')).toBeNull();
+  expect(container.querySelectorAll('img')).toHaveLength(1);
+});

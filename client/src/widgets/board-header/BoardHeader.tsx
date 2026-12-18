@@ -1,6 +1,6 @@
 import { Box, LinearProgress, Stack, Typography } from '@mui/material';
 import type { BoardSnapshot } from '@studio/shared';
-import { GenerateAll } from '../../features/generate-takes';
+import { GenerateAll, RetryFailed } from '../../features/generate-takes';
 
 type Props = { board: BoardSnapshot; refresh: () => Promise<void> };
 
@@ -18,6 +18,7 @@ export function BoardHeader({ board, refresh }: Props) {
       <Typography color="text.secondary" sx={{ flexGrow: 1 }}>
         {`${counts.generating} generating · ${counts.queued} queued · ${counts.failed} failed`}
       </Typography>
+      <RetryFailed shots={shots} refresh={refresh} />
       <GenerateAll shots={shots} refresh={refresh} />
     </Stack>
   );

@@ -1,7 +1,7 @@
 import Fastify from 'fastify';
 import { z } from 'zod';
 import { ShotSchema, parseDialogue, type Attempt } from '@studio/shared';
-import { approve, editShot, getSnapshot, hasActiveTake, type Result } from './board';
+import { approve, editShot, getSnapshot, hasActiveTake, shotStatus, type Result } from './board';
 import type { Db } from './db';
 import type { LlmClient } from './llm/gemini';
 import { splitScene } from './split';
@@ -9,7 +9,10 @@ import { splitScene } from './split';
 const SceneBody = z.object({
   text: z.string().trim().min(1, 'Scene text is empty').max(20_000, 'Scene text is too long'),
 });
-const GenerateBody = z.object({ shotIds: z.array(z.string()), mode: z.enum(['all', 'one']) });
+const GenerateBody = z.object({
+  shotIds: z.array(z.string()),
+  mode: z.enum(['all', 'one', 'retry']),
+});
 const EditBody = z.object({
   baseVersion: z.int(),
   action: z.string(),
@@ -128,6 +131,8 @@ export function buildApp(deps: {
         if (hasActiveTake(takes)) return [];
         // "Generate all" skips shots that already have a take of the current version (ADR-027).
         if (body.mode === 'all' && takes.some((t) => t.shotVersion === shot.version)) return [];
+        // "Retry failed" takes only shots whose current take failed; an edited shot needs "Generate all".
+        if (body.mode === 'retry' && shotStatus(takes, shot.version) !== 'error') return [];
         return [db.insertTake(shotId, shot.version, now()).id];
       }),
     );
