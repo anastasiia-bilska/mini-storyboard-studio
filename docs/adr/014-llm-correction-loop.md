@@ -4,41 +4,41 @@ date: 2026-12-17
 deciders: anastasiia-bilska
 ---
 
-# ADR-014: Цикл виправлень «1 + 2» з повним списком у продовженні розмови
+# ADR-014: A "1 + 2" correction loop with the full list in the conversation continuation
 
-Записано 2026-12-17 за рішенням попередньої сесії.
+Recorded 2026-12-17 from a decision made in the previous session.
 
-## Контекст і проблема
+## Context and Problem Statement
 
-ТЗ: відповідь LLM перевіряє код; якщо щось не так — помилки відправляються назад у LLM, «максимум 2 спроби»; якщо й після цього погано — показати Ані, що саме не так. Стейкхолдер уточнив: початковий виклик + максимум два виправлення, разом три виклики. Оцінюють, «чи обмежені повтори».
+The assignment: code checks the LLM response; if something is wrong, the errors are sent back to the LLM, "2 attempts at most"; if it is still bad after that, show Anya (the producer) what exactly is wrong. The stakeholder clarified: the initial call + at most two corrections, three calls in total. Reviewers check "whether retries are limited".
 
-## Чинники рішення
+## Decision Drivers
 
-- Рівно три виклики максимум.
-- Модель бачить свою попередню відповідь і конкретні помилки.
-- На дошку потрапляють лише повністю валідні шоти.
+- Exactly three calls at most.
+- The model sees its previous response and the specific errors.
+- Only fully valid shots reach the board.
 
-## Розглянуті варіанти
+## Considered Options
 
-1. **Новий запит із нуля** з переліком помилок — модель не бачить своєї відповіді.
-2. **Продовження розмови: модель повертає повний виправлений список.**
-3. **Продовження розмови: модель повертає лише виправлені шоти** — складне злиття й нумерація.
+1. **A new request from scratch** with the list of errors — the model does not see its own response.
+2. **Conversation continuation: the model returns the full corrected list.**
+3. **Conversation continuation: the model returns only the corrected shots** — complex merging and numbering.
 
-## Рішення
+## Decision Outcome
 
-**Обрано варіант 2**, бо модель бачить власну відповідь і помилки, а повний список прибирає злиття.
+**Chosen option: 2**, because the model sees its own response and the errors, and the full list removes merging.
 
-- Після кожної відповіді сервер перевіряє Zod-схему й бізнес-правила (ADR-006); помилки формулюються конкретно (номер шота, поле, фактичне й допустиме значення) і додаються в розмову.
-- Максимум три виклики на одне розбиття; мережеві збої не рахуються як спроби виправлення й не повторюються автоматично (ADR-007).
-- Невалідні шоти не потрапляють на дошку; після третьої невдачі — картка з помилками останньої спроби, текстом сцени й «Try again».
-- Мовець поза базою персонажів — зрозуміла помилка до виклику LLM.
+- After each response the server checks the Zod schema and the business rules (ADR-006); errors are worded specifically (shot number, field, actual and allowed value) and added to the conversation.
+- At most three calls per split; network failures do not count as correction attempts and are not retried automatically (ADR-007).
+- Invalid shots do not reach the board; after the third failure — a card with the errors of the last attempt, the scene text, and "Try again".
+- A speaker not in the character list — a clear error before the LLM call.
 
-## Наслідки
+## Consequences
 
-- Добре: чітка межа витрат; модель виправляє, а не генерує заново; проста логіка.
-- Погано: продовження розмови збільшує вхідні токени з кожною спробою; повний список — модель може зламати вже правильні шоти.
-- Переглянути, коли: частка невдач після трьох спроб помітна — тоді покращувати промпт і повідомлення про помилки, а не додавати спроби.
+- Good: a clear cost limit; the model corrects rather than generates again; simple logic.
+- Bad: the conversation continuation grows the input tokens with each attempt; with the full list, the model can break shots that were already correct.
+- Revisit when: the share of failures after three attempts is noticeable — then improve the prompt and the error messages, not add attempts.
 
-## Посилання
+## More Information
 
-- ADR-006 (контракт шота), ADR-007 (помилки), ADR-013 (провайдер).
+- ADR-006 (shot contract), ADR-007 (errors), ADR-013 (provider).

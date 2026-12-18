@@ -4,41 +4,41 @@ date: 2026-12-17
 deciders: anastasiia-bilska
 ---
 
-# ADR-021: Вести AGENT_LOG нотатками по ходу роботи, з нагадуваннями асистента
+# ADR-021: Keep AGENT_LOG as running notes during the work, with reminders from the assistant
 
-## Контекст і проблема
+## Context and Problem Statement
 
-ТЗ вимагає чесний AGENT_LOG: 2–3 ключові промпти й 2 помилки асистента. Якщо писати його в кінці з пам'яті, конкретика губиться, приклади виглядають вигаданими, а сам лог з'їдає резерв часу на документи (ADR-020). Матеріал з'являється вже зараз: сесія допиту рішень до коду — ключовий промпт, і в ній були справжні помилки асистента.
+The assignment requires an honest AGENT_LOG: 2–3 key prompts and 2 mistakes by the assistant. If it is written at the end from memory, the specifics get lost, the examples look made up, and the log itself eats the time reserve for docs (ADR-020). The material is appearing already: the session grilling the decisions before code is a key prompt, and it had real mistakes by the assistant.
 
-## Чинники рішення
+## Decision Drivers
 
-- Справжні приклади з деталями замість відновлених з пам'яті.
-- Не витрачати резерв документів на відновлення історії.
-- Текст AGENT_LOG пише користувачка; асистент лише нагадує, що варто записати.
+- Real examples with details instead of ones reconstructed from memory.
+- Do not spend the docs reserve on reconstructing history.
+- The author writes the AGENT_LOG text; the assistant only reminds what is worth recording.
 
-## Розглянуті варіанти
+## Considered Options
 
-1. **Писати в кінці.** Нуль зусиль по ходу, але приклади розмиті, і на це йде резерв документів.
-2. **Нотатки по ходу.** 1–2 рядки на подію в `AGENT_LOG.md`, наприкінці ~15 хв на впорядкування.
+1. **Write it at the end.** Zero effort along the way, but the examples are vague, and it uses up the docs reserve.
+2. **Running notes.** 1–2 lines per event in `AGENT_LOG.md`, ~15 min at the end to tidy up.
 
-## Рішення
+## Decision Outcome
 
-**Обрано варіант 2.** Так лог лишається чесним і конкретним, а в кінці він майже нічого не коштує.
+**Chosen option: 2.** This keeps the log honest and specific, and it costs almost nothing at the end.
 
-- `AGENT_LOG.md` створюємо на початку реалізації. Перші записи — із сесії допиту рішень (робочі нотатки (не в репозиторії)):
-  - асистент вважав `shot_type` / `setting` марними;
-  - асистент радив тести без E2E;
-  - асистент пропонував спитати контакт, хоча його вже спитали.
-- Кожен запис — 1–2 рядки: промпт або ситуація, що асистент зробив не так, як це виправили.
-- Щоразу, коли користувачка виправляє асистента або відхиляє його пропозицію, асистент нагадує внести запис. Текст запису асистент не пише.
-- Наприкінці (у межах резерву документів) запис впорядковуємо й відбираємо: 2–3 промпти, 2 помилки.
+- `AGENT_LOG.md` is created at the start of implementation. The first entries come from the decision-grilling session (working notes (not in the repo)):
+  - the assistant considered `shot_type` / `setting` useless;
+  - the assistant suggested tests without E2E;
+  - the assistant suggested asking the contact, although they had already been asked.
+- Each entry is 1–2 lines: the prompt or situation, what the assistant did wrong, how it was corrected.
+- Every time the author corrects the assistant or rejects its suggestion, the assistant reminds her to add an entry. The assistant does not write the entry text.
+- At the end (within the docs reserve), the entries are tidied up and selected: 2–3 prompts, 2 mistakes.
 
-## Наслідки
+## Consequences
 
-- Добре: лог спирається на реальні епізоди. У кінці на нього йде ~15 хв замість ~30–40.
-- Погано: потрібна дисципліна. Нагадування трохи перебивають роботу.
-- Переглянути, коли: записів стає забагато для відбору — тоді записувати лише помилки, які змінили рішення або код.
+- Good: the log is based on real episodes. At the end it takes ~15 min instead of ~30–40.
+- Bad: it needs discipline. The reminders interrupt the work a little.
+- Revisit when: there are too many entries to select from — then record only mistakes that changed a decision or the code.
 
-## Посилання
+## More Information
 
-- ADR-020; робочі нотатки (не в репозиторії) (розділ про помилки й виправлення).
+- ADR-020; working notes (not in the repo) (the section about mistakes and corrections).

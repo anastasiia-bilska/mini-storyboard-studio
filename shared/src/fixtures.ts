@@ -1,4 +1,4 @@
-// Scene and characters from the test assignment ("Вхідні дані"), verbatim.
+// Scene and characters from the test assignment ("Input data"), verbatim.
 export const CHARACTERS = [
   {
     id: 'maya',

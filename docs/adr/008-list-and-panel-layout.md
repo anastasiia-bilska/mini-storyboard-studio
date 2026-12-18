@@ -4,38 +4,38 @@ date: 2026-12-17
 deciders: anastasiia-bilska
 ---
 
-# ADR-008: Компонування «список шотів з мініатюрами + панель обраного шота» замість сітки карток
+# ADR-008: A "shot list with thumbnails + selected shot panel" layout instead of a card grid
 
-## Контекст і проблема
+## Context and Problem Statement
 
-ТЗ: «Шоти — картки по порядку. На кожній картці: статус, «Згенерувати ще раз», редагування, вибір дублів і «Апрув»»; «прихід результатів — сторінка не має стрибати»; «людина, яка бачить інструмент уперше, за кілька секунд розуміє, що відбувається». Готовий дизайн Codex — один робочий простір: зліва список шотів, по центру прев'ю 9:16 зі смугою дублів, справа деталі й редагування; дії лише для обраного шота. Буквальне прочитання ТЗ може сприйняти це як невідповідність.
+The assignment: "Shots are cards, in order. Each card has: status, 'Generate again', editing, take selection, and 'Approve'"; "when results arrive, the page must not jump"; "someone who sees the tool for the first time understands what is going on within a few seconds". The ready Codex design is a single workspace: the shot list on the left, a 9:16 preview with a strip of takes in the center, details and editing on the right; actions only for the selected shot. A literal reading of the assignment may see this as a mismatch.
 
-## Чинники рішення
+## Decision Drivers
 
-- Стабільне компонування без стрибків.
-- Зрозумілість стану всієї сцени з першого погляду.
-- Готовий макет, без нового дизайну.
-- Повний шлях від сцени до апруву без виходу з дошки.
+- A stable layout without jumps.
+- The state of the whole scene is clear at a glance.
+- A ready mockup, no new design.
+- The full path from a scene to approval without leaving the board.
 
-## Розглянуті варіанти
+## Considered Options
 
-1. **Дизайн як є** — рядок списку лише текстовий.
-2. **Дизайн + мініатюра 9:16 у кожному рядку**, дії лише в панелі.
-3. **Варіант 2 + «Згенерувати ще раз» у кожному рядку** — дублює «Retry failed (N)» і кнопку в панелі.
-4. **Сітка повноцінних карток з усіма діями** — 2+ год і новий макет; дев'ять карток 9:16 з дублями й формами або не вміщуються, або стрибають при редагуванні.
+1. **The design as is** — the list row is text only.
+2. **The design + a 9:16 thumbnail in each row**, actions only in the panel.
+3. **Option 2 + "Generate again" in each row** — duplicates "Retry failed (N)" and the button in the panel.
+4. **A grid of full cards with all actions** — 2+ h and a new mockup; nine 9:16 cards with takes and forms either don't fit or jump during editing.
 
-## Рішення
+## Decision Outcome
 
-**Обрано варіант 2**, бо мініатюри дають розуміння всієї розкадровки з першого погляду, а панель дає місце для великого кадру й редагування без стрибків; ТЗ оцінює результат (шлях і зрозумілість), а не форму картки.
+**Chosen option: 2**, because the thumbnails let you take in the whole storyboard at a glance, and the panel gives room for a large frame and for editing without jumps; the assignment grades the result (the path and the clarity), not the shape of the card.
 
-Мініатюра — у фіксованому слоті 9:16: апрувнутий дубль, якщо немає — останній готовий, якщо немає — заглушка зі статусом. Ціль — ширина від 1280 px; мобільний вигляд відкладено.
+The thumbnail sits in a fixed 9:16 slot: the approved take; if there is none, the latest finished one; if there is none, a placeholder with the status. The target is a width of 1280 px and up; the mobile view is postponed.
 
-## Наслідки
+## Consequences
 
-- Добре: використовується готовий макет; сторінка не стрибає; ~10–15 хв понад дизайн.
-- Погано: формально це не «картки з кнопками»; дії доступні лише для обраного шота. Тлумачення варто пояснити в розділі README «Рішення і компроміси» (пише користувачка).
-- Переглянути, коли: користувачі часто роблять ту саму дію з багатьма шотами поспіль (тоді швидкі дії в рядку або масові дії з вибором), або потрібен мобільний вигляд.
+- Good: the ready mockup is used; the page doesn't jump; ~10–15 min beyond the design.
+- Bad: formally these are not "cards with buttons"; actions are available only for the selected shot. The interpretation should be explained in the README section "Decisions and trade-offs" (written by the author).
+- Revisit when: users often do the same action on many shots in a row (then quick actions in the row or bulk actions with selection), or a mobile view is needed.
 
-## Посилання
+## More Information
 
-- `docs/design-review.md`; макети 04, 21.
+- `docs/design-review.md`; mockups 04, 21.

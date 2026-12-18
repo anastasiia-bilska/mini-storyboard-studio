@@ -4,41 +4,41 @@ date: 2026-12-17
 deciders: anastasiia-bilska
 ---
 
-# ADR-019: Підсумок спроб розбиття з токенами — і при успіху, і при невдачі
+# ADR-019: A split attempt summary with tokens — on both success and failure
 
-Частково замінює ADR-007 (у частині «історія спроб і токени відкладені»).
+Partially supersedes ADR-007 (the part "attempt history and tokens are deferred").
 
-## Контекст і проблема
+## Context and Problem Statement
 
-ADR-007 зберігав лише лічильник і помилки останньої спроби, і лише при невдачі; історію спроб і токени відклав. Контакт від компанії уточнив: ліміт у три виклики потрібен, бо «в майбутньому це економія токенів», і «якщо з першого разу не вийшло, можеш написати, з якої спроби вийшло і в чому була проблема». Тобто їм важливо бачити й успішне розбиття не з першої спроби, і витрату токенів. Gemini повертає кількість токенів у кожній відповіді, тож даних достатньо.
+ADR-007 stored only the counter and the errors of the last attempt, and only on failure; it deferred the attempt history and tokens. The contact from the company clarified: the three-call limit is needed because "in the future it saves tokens", and "if it did not work the first time, you can write which attempt worked and what the problem was". So they care about seeing both a successful split that was not first-try and the token spend. Gemini returns the token count in every response, so there is enough data.
 
-## Чинники рішення
+## Decision Drivers
 
-- Виконати явне прохання контакту.
-- Показати витрату токенів — аргумент самого ліміту.
-- Мінімум коду: без окремої таблиці й окремого екрана.
+- Fulfill the contact's explicit request.
+- Show the token spend — the very argument for the limit.
+- Minimum code: no separate table and no separate screen.
 
-## Розглянуті варіанти
+## Considered Options
 
-1. **Лишити ADR-007** — при успіху нічого не видно.
-2. **Масив спроб у записі розбиття + компактний підсумок у UI.**
-3. **Окрема таблиця спроб і переглядач історії** — ~45+ хв.
+1. **Keep ADR-007** — nothing is visible on success.
+2. **An array of attempts in the split record + a compact summary in the UI.**
+3. **A separate attempts table and a history viewer** — ~45+ min.
 
-## Рішення
+## Decision Outcome
 
-**Обрано варіант 2**, бо він виконує прохання контакту за ~20 хв і не додає таблиць.
+**Chosen option: 2**, because it fulfills the contact's request in ~20 min and adds no tables.
 
-- Запис розбиття має JSON-поле `attempts: [{ n, errors[], tokens, ms }]`; `tokens` — із метаданих відповіді провайдера; збій виклику (мережа, таймаут) записується як спроба зі своєю причиною, але не рахується як спроба виправлення (ADR-014).
-- UI після успіху: рядок «Split on attempt N of 3 · K issues fixed · T tokens», що розгортається в помилки кожної попередньої спроби; при успіху з першої спроби — «Split on attempt 1 of 3 · T tokens».
-- UI після невдачі: помилки всіх трьох спроб, остання — відкрита; плюс текст сцени й «Try again» (ADR-007).
-- Ті самі поля пише `npm run smoke:llm` (ADR-018).
+- The split record has a JSON field `attempts: [{ n, errors[], tokens, ms }]`; `tokens` comes from the provider response metadata; a call failure (network, timeout) is recorded as an attempt with its own reason, but does not count as a correction attempt (ADR-014).
+- UI after success: a row "Split on attempt N of 3 · K issues fixed · T tokens" that expands into the errors of each previous attempt; on first-try success — "Split on attempt 1 of 3 · T tokens".
+- UI after failure: the errors of all three attempts, the last one expanded; plus the scene text and "Try again" (ADR-007).
+- `npm run smoke:llm` writes the same fields (ADR-018).
 
-## Наслідки
+## Consequences
 
-- Добре: видно, з якої спроби вийшло, що виправлялося й скільки токенів коштувало — це прямо відповідає на питання рецензента «що бачить Аня, коли LLM помиляється».
-- Погано: ~20 хв понад план; JSON-поле не придатне для агрегованої аналітики по багатьох сценах.
-- Переглянути, коли: потрібна аналітика якості промптів чи вартості по багатьох сценах — тоді окрема таблиця спроб (backlog «Масштаб»: метрики помилок за правилами, вартість сцени).
+- Good: you can see which attempt worked, what was corrected, and how many tokens it cost — this directly answers the reviewer's question "what does Anya see when the LLM makes a mistake".
+- Bad: ~20 min over the plan; a JSON field is not suitable for aggregated analytics across many scenes.
+- Revisit when: analytics on prompt quality or cost across many scenes is needed — then a separate attempts table (backlog "Scale": error metrics per rule, cost per scene).
 
-## Посилання
+## More Information
 
-- ADR-007, ADR-014, ADR-018; відповіді контакту в робочі нотатки (не в репозиторії).
+- ADR-007, ADR-014, ADR-018; the contact's answers are in the working notes (not in the repo).

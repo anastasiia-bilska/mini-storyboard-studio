@@ -4,44 +4,44 @@ date: 2026-12-17
 deciders: anastasiia-bilska
 ---
 
-# ADR-015: FIFO-пул на три слоти в процесі сервера з відновленням черги з БД
+# ADR-015: A three-slot FIFO pool in the server process with queue recovery from the DB
 
-Записано 2026-12-17 за рішенням попередньої сесії.
+Recorded 2026-12-17 from a decision made in the previous session.
 
-## Контекст і проблема
+## Context and Problem Statement
 
-ТЗ: фейкова генерація 5–20 с, ~20% помилок, успіх — URL-заглушка 360×640; одночасно не більше трьох, решта чекає в черзі, впалі не ламають інші; «після запуску 9 шотів одночасно працюють 3». Після перезавантаження нічого не губиться — зокрема черга після рестарту сервера.
+The assignment: fake generation 5–20 s, ~20% errors, success is a 360×640 placeholder URL; no more than three at once, the rest wait in a queue, failed ones do not break others; "after starting 9 shots, 3 run at once". Nothing is lost after a reload — including the queue after a server restart.
 
-## Чинники рішення
+## Decision Drivers
 
-- Ліміт три одночасні генерації тримається завжди.
-- Помилка одного завдання ізольована.
-- Черга й результати переживають рестарт.
-- Детерміновані тести (ADR-005).
+- The limit of three concurrent generations always holds.
+- An error in one job is isolated.
+- The queue and results survive a restart.
+- Deterministic tests (ADR-005).
 
-## Розглянуті варіанти
+## Considered Options
 
-1. **Пул у пам'яті без збереження** — черга губиться при рестарті.
-2. **Пул у пам'яті, стан кожного дубля в SQLite, відновлення при старті.**
-3. **Окрема черга (BullMQ + Redis, pg-boss)** — зайва інфраструктура для локального тестового.
+1. **In-memory pool with no persistence** — the queue is lost on restart.
+2. **In-memory pool, the state of each take in SQLite, recovery on startup.**
+3. **A separate queue (BullMQ + Redis, pg-boss)** — extra infrastructure for a local assignment.
 
-## Рішення
+## Decision Outcome
 
-**Обрано варіант 2**, бо SQLite — джерело правди, а пул — лише виконавець; без додаткової інфраструктури.
+**Chosen option: 2**, because SQLite is the source of truth and the pool is only an executor; no extra infrastructure.
 
-- FIFO: наступне завдання стартує одразу при звільненні слота; порядок черги — за часом постановки.
-- Кожен дубль у БД: `queued` → `generating` → `done` / `error`; кожна зміна статусу — окремий запис.
-- Симулятор — функція з залежностями `random` і `sleep`; URL `https://picsum.photos/seed/<id>/360/640`; помилка — `throw`, яку пул ловить і записує в дубль.
-- Після рестарту: `queued` повертаються в пул у порядку черги; `generating` → `error` «перервано перезапуском»; незавершене розбиття → `failed`; готові дублі й апрув зберігаються.
-- Скасування дублів немає (ADR-003).
-- Черга одна для всіх сцен (ADR-010).
+- FIFO: the next job starts as soon as a slot frees up; queue order is by the time a job was queued.
+- Each take in the DB: `queued` → `generating` → `done` / `error`; each status change is a separate write.
+- The simulator is a function with `random` and `sleep` dependencies; URL `https://picsum.photos/seed/<id>/360/640`; an error is a `throw` that the pool catches and writes to the take.
+- After a restart: `queued` takes go back into the pool in queue order; `generating` → `error` "interrupted by restart"; an unfinished split → `failed`; finished takes and the approval are kept.
+- There is no take cancellation (ADR-003).
+- One queue for all scenes (ADR-010).
 
-## Наслідки
+## Consequences
 
-- Добре: ліміт і ізоляція в одному місці; рестарт не губить черги; легко тестувати.
-- Погано: один процес — пул не масштабується на кілька серверів; три слоти — константа тестового, а не доказ потужності.
-- Переглянути, коли: кілька інстансів сервера або реальні квоти провайдера — тоді надійна черга з глобальним лімітом (backlog «Масштаб»).
+- Good: the limit and isolation in one place; a restart does not lose the queue; easy to test.
+- Bad: one process — the pool does not scale to several servers; three slots is a constant of the assignment, not proof of capacity.
+- Revisit when: there are several server instances or real provider quotas — then a reliable queue with a global limit (backlog "Scale").
 
-## Посилання
+## More Information
 
-- ADR-003, ADR-010, ADR-011, `docs/backlog-additions.md` — «Масштаб».
+- ADR-003, ADR-010, ADR-011, `docs/backlog-additions.md` — "Scale".

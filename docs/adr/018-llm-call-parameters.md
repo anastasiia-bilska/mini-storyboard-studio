@@ -4,46 +4,46 @@ date: 2026-12-17
 deciders: anastasiia-bilska
 ---
 
-# ADR-018: Параметри виклику LLM — `fetch` без SDK, JSON-схема із Zod, стандартна температура, таймаут 30 с
+# ADR-018: LLM call parameters — `fetch` without an SDK, JSON schema from Zod, default temperature, 30 s timeout
 
-Уточнює ADR-013 (Gemini як перший провайдер).
+Refines ADR-013 (Gemini as the first provider).
 
-## Контекст і проблема
+## Context and Problem Statement
 
-Розбиття сцени — до трьох викликів (ADR-014). Потрібно: мінімум помилок форми, щоб спроби витрачалися на суть; керований час очікування; жодних зайвих залежностей; чесні цифри якості з реальних прогонів. Безкоштовні ліміти `gemini-3.5-flash-lite` за сторонніми джерелами — ~15 запитів/хв, ~250 тис. токенів/хв, ~500 запитів/добу; офіційно Google їх не друкує, ліміти — на проєкт, скидаються опівночі за тихоокеанським часом.
+Splitting a scene takes up to three calls (ADR-014). We need: as few format errors as possible, so attempts are spent on substance; a controlled wait time; no extra dependencies; honest quality numbers from real runs. Free tier limits of `gemini-3.5-flash-lite`, according to third-party sources, are ~15 requests/min, ~250K tokens/min, ~500 requests/day; Google does not publish them officially, limits are per project and reset at midnight Pacific time.
 
-## Чинники рішення
+## Decision Drivers
 
-- Нуль нових залежностей.
-- Одна схема для валідації й для вимоги до моделі.
-- Таймаут, що не з'їдає спроби виправлення.
-- Реальні прогони в межах денної квоти.
+- Zero new dependencies.
+- One schema for validation and for the requirement sent to the model.
+- A timeout that does not eat the correction attempts.
+- Real runs within the daily quota.
 
-## Розглянуті варіанти
+## Considered Options
 
-1. **Офіційний SDK `@google/genai`** — зручніше, але ще одна залежність.
-2. **`fetch` до REST `generateContent`** + JSON-режим зі схемою.
-3. **Без JSON-схеми**, лише інструкція в промпті — більше помилок форми.
-4. **Температура 0** — передбачуваніше, але для моделей Gemini 3 Google радила не знижувати температуру.
+1. **The official `@google/genai` SDK** — more convenient, but one more dependency.
+2. **`fetch` to the REST `generateContent`** + JSON mode with a schema.
+3. **No JSON schema**, only an instruction in the prompt — more format errors.
+4. **Temperature 0** — more predictable, but for Gemini 3 models Google advised against lowering the temperature.
 
-## Рішення
+## Decision Outcome
 
-**Обрано варіант 2 зі стандартною температурою**, бо це нуль залежностей, а схема прибирає більшість помилок форми.
+**Chosen option: 2 with the default temperature**, because it means zero dependencies, and the schema removes most format errors.
 
-- Модель — `gemini-3.5-flash-lite` за замовчуванням, змінна `GEMINI_MODEL` у `.env.example`. Перед реалізацією перевірити ліміти на сторінці Rate Limits в AI Studio.
-- Виклик — одна функція-залежність на `fetch`; таймаут через вбудований `AbortController`.
-- Відповідь — JSON-режим зі схемою, згенерованою з Zod-схеми шота вбудованим `z.toJSONSchema` (Zod 4). Схема — та сама, що перевіряє відповідь у `shared`.
-- Температура не задається (стандартна); вплив перевіряється в реальних прогонах.
-- Таймаут — 30 с на виклик; на все розбиття до ~90 с. Таймаут — збій виклику, а не спроба виправлення: загальне повідомлення й «Try again» (ADR-007). Під час очікування UI показує «attempt N of 3».
-- `npm run smoke:llm`: сцена з ТЗ 5 разів послідовно; для кожного прогону — кількість спроб, помилки за кожним правилом, токени, затримка. До 15 запитів — у межах денної квоти. Таблиця результатів — у README / AGENT_LOG.
+- Model — `gemini-3.5-flash-lite` by default, variable `GEMINI_MODEL` in `.env.example`. Before implementation, check the limits on the Rate Limits page in AI Studio.
+- The call is a single function dependency on `fetch`; the timeout uses the built-in `AbortController`.
+- Response — JSON mode with a schema generated from the shot Zod schema by the built-in `z.toJSONSchema` (Zod 4). It is the same schema that checks the response in `shared`.
+- Temperature is not set (default); its effect is checked in real runs.
+- Timeout — 30 s per call; up to ~90 s for the whole split. A timeout is a call failure, not a correction attempt: a generic message and "Try again" (ADR-007). While waiting, the UI shows "attempt N of 3".
+- `npm run smoke:llm`: the scene from the assignment 5 times in sequence; for each run — number of attempts, errors per rule, tokens, latency. Up to 15 requests — within the daily quota. The results table goes in the README / AGENT_LOG.
 
-## Наслідки
+## Consequences
 
-- Добре: жодних нових залежностей; менше помилок форми; чесні цифри якості.
-- Погано: без SDK нові можливості API й повтори запитів треба дописувати самій; стандартна температура менш передбачувана, ніж 0; ліміти неофіційні й можуть змінитися.
-- Переглянути, коли: `smoke:llm` показує часті невдачі після трьох спроб (спершу промпт і повідомлення про помилки, потім температура), модель недоступна на безкоштовному рівні, або додається другий провайдер (тоді, можливо, спільний SDK на кшталт Vercel AI SDK).
+- Good: no new dependencies; fewer format errors; honest quality numbers.
+- Bad: without an SDK, new API features and request retries have to be written by the author; the default temperature is less predictable than 0; the limits are unofficial and may change.
+- Revisit when: `smoke:llm` shows frequent failures after three attempts (first the prompt and the error messages, then the temperature), the model is unavailable on the free tier, or a second provider is added (then maybe a shared SDK such as Vercel AI SDK).
 
-## Посилання
+## More Information
 
 - ADR-007, ADR-013, ADR-014.
 - [Rate limits — Gemini API](https://ai.google.dev/gemini-api/docs/rate-limits).

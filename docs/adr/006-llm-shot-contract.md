@@ -4,47 +4,47 @@ date: 2026-12-17
 deciders: anastasiia-bilska
 ---
 
-# ADR-006: Контракт шота від LLM — обов'язкові правила ТЗ, необов'язкові поля для генерації й перевірка діалогу по порядку
+# ADR-006: The LLM shot contract — required rules from the assignment, optional fields for generation, and an in-order dialogue check
 
-## Контекст і проблема
+## Context and Problem Statement
 
-ТЗ задає приклад шота (`n`, `duration`, `characters`, `action`, `line`) і правила перевірки, а щодо решти — «Які ще поля додати — вирішуй сам». Для реальної генерації картинки важливі план кадру й місце/час: у прикладі після LATER те саме місце, але ніч і порожній ресторан. Водночас кожне додаткове обов'язкове поле — нова причина для витраченої спроби виправлення (усього три виклики). Головна пастка прикладу — репліка Claire на ~46 слів: LLM може скоротити її до 15 слів, і чотири правила ТЗ цього не помітять.
+The assignment gives an example shot (`n`, `duration`, `characters`, `action`, `line`) and validation rules, and for everything else says "What other fields to add is your call". For real image generation, the shot type and the place/time matter: in the example, after LATER it is the same place, but at night and with the restaurant empty. At the same time, every extra required field is one more reason to burn a correction attempt (three calls in total). The main trap in the example is Claire's ~46-word line: the LLM may cut it down to 15 words, and the four rules of the assignment would not notice.
 
-## Чинники рішення
+## Decision Drivers
 
-- Чотири правила ТЗ — без поблажок.
-- Додаткові поля корисні для генерації, але не марнують спроби виправлення.
-- Діалог сцени не губиться й не перекручується.
-- Мінімум коду в межах 6–8 годин.
+- The four rules of the assignment — no slack.
+- Extra fields are useful for generation but don't waste correction attempts.
+- The scene's dialogue is not lost or distorted.
+- Minimal code within 6–8 hours.
 
-## Розглянуті варіанти
+## Considered Options
 
-1. **Лише поля з прикладу ТЗ** — найпростіше, але порожня відповідь на «вирішуй сам», і промпт картинки не має плану й часу доби.
-2. **Додаткові поля обов'язкові** — помилка в будь-якому з них запускає повтор LLM.
-3. **Додаткові поля необов'язкові й не запускають повтор** + перевірка дослівності діалогу + збирання промпту картинки.
-4. Варіант 3 **+ знімок промпту в кожному дублі** — +20–30 хв; для позначки «до правки» вистачає номера версії.
+1. **Only the fields from the assignment's example** — simplest, but leaves "your call" unanswered, and the image prompt has no shot type or time of day.
+2. **Extra fields are required** — an error in any of them triggers an LLM retry.
+3. **Extra fields are optional and don't trigger a retry** + a verbatim dialogue check + image prompt assembly.
+4. Option 3 **+ a prompt snapshot in every take** — +20–30 min; the version number is enough for the "before edit" mark.
 
-## Рішення
+## Decision Outcome
 
-**Обрано варіант 3**, бо він відповідає на «вирішуй сам» полями, потрібними генерації, не витрачаючи спроб виправлення, а порівняння діалогу по порядку ловить скорочення довгої репліки.
+**Chosen option: 3**, because it answers "your call" with the fields generation needs, without spending correction attempts, and comparing the dialogue in order catches a long line being cut.
 
-Обов'язкові правила (помилка → повтор LLM): форма JSON (Zod), `duration` 2–6, `characters` лише з ID бази, слів у репліці ≤ `duration × 2,5` (слова — за пробілами, weren't — одне слово), `line.speaker` — ID з бази, присутній у `characters` того ж шота, дослівність діалогу: усі `line.text` склеюються по порядку шотів і порівнюються зі склеєними репліками сцени після нормалізації (по порядку — тож і перестановка реплік ловиться). Репліки не скорочуються, а діляться між шотами; у промпті вказується бюджет слів.
+Required rules (error → LLM retry): JSON shape (Zod), `duration` 2–6, `characters` only with IDs from the database, words in the line ≤ `duration × 2.5` (words are split on spaces, weren't is one word), `line.speaker` is an ID from the database that is present in the same shot's `characters`, verbatim dialogue: all `line.text` values are joined in shot order and compared with the scene's joined lines after normalization (in order — so reordered lines are caught too). Lines are not shortened but split across shots; the prompt states the word budget.
 
-Необов'язкові поля (невалідне значення відкидається, повтору немає):
-- `title` — 2–4 слова для списку; якщо немає — перші слова `action`; не редагується;
+Optional fields (an invalid value is dropped, no retry):
+- `title` — 2–4 words for the list; if missing — the first words of `action`; not editable;
 - `shot_type` — `wide` / `medium` / `close_up` / `insert`;
-- `setting` — місце й час доби; у промпті сказано оновлювати після LATER;
-- `extras` — другорядні люди в кадрі (офіціант), за замовчуванням `[]`, щоб вони не потрапляли в `characters`;
-- `line` може бути `null`.
+- `setting` — place and time of day; the prompt says to update it after LATER;
+- `extras` — background people in the frame (a waiter), default `[]`, so they don't end up in `characters`;
+- `line` may be `null`.
 
-Промпт картинки складає чиста функція в `shared` з плану, місця, дії, зовнішності й одягу персонажів з бази (піджак — в `action`); симулятор його ігнорує; згорнутий блок на картці показує промпт поточної версії шота. Знімок промпту в дублях не зберігається. Ручні правки Ані не перевіряються на дослівність початкового діалогу (лише правила тривалості й слів зі спільних валідаторів).
+The image prompt is built by a pure function in `shared` from the shot type, place, action, and the characters' appearance and clothing from the database (the jacket goes in `action`); the simulator ignores it; a collapsed block on the card shows the prompt for the current shot version. No prompt snapshot is stored in takes. Anya's manual edits are not checked against the original dialogue verbatim (only the duration and word rules from the shared validators).
 
-## Наслідки
+## Consequences
 
-- Добре: видно ланцюжок «сцена → структуровані поля → промпт картинки»; скорочення довгої репліки не проходить; сміття в необов'язкових полях не коштує спроб.
-- Погано: парсер реплік (`^([A-Z]+):` по абзацах) не універсальний для всіх форматів сценаріїв; старий дубль не показує, з яким промптом його зроблено.
-- Переглянути, коли: з'являється справжня генерація (тоді знімок промпту в дублі й валідація `shot_type` як обов'язкового), інші формати сценаріїв, або метрики показують, що дослівність часто валить усі три спроби.
+- Good: the chain "scene → structured fields → image prompt" is visible; cutting a long line doesn't pass; junk in optional fields costs no attempts.
+- Bad: the line parser (`^([A-Z]+):` per paragraph) does not fit every script format; an old take doesn't show which prompt it was made with.
+- Revisit when: real generation arrives (then a prompt snapshot in the take and `shot_type` validated as required), other script formats appear, or metrics show the verbatim check often fails all three attempts.
 
-## Посилання
+## More Information
 
-- робочі нотатки (не в репозиторії) — відкрите питання 5 (формат сцени).
+- working notes (not in the repository) — open question 5 (scene format).

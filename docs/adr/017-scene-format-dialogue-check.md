@@ -4,50 +4,50 @@ date: 2026-12-17
 deciders: anastasiia-bilska
 ---
 
-# ADR-017: Перевірка дослівності діалогу лише для формату `NAME: текст`
+# ADR-017: Verbatim dialogue check only for the `NAME: text` format
 
-Уточнює ADR-006 (правило дослівності діалогу).
+Refines ADR-006 (the verbatim dialogue rule).
 
-Частково замінено [ADR-028](028-unknown-speaker-warning.md): невідомий мовець — попередження з пропуском перевірки, а не помилка 400.
+Partially superseded by [ADR-028](028-unknown-speaker-warning.md): an unknown speaker is a warning that skips the check, not a 400 error.
 
-## Контекст і проблема
+## Context and Problem Statement
 
-ADR-006 вимагає, щоб репліки від LLM, склеєні по порядку шотів, збігалися з репліками сцени. Для цього парсер має знайти репліки в тексті сцени. Приклад із ТЗ записаний у форматі `CLAIRE: текст`. Класичний формат сценарію (Final Draft, WriterDuet, Celtx, розмітка Fountain) інший: ім'я окремим рядком, ремарки в дужках, `(V.O.)`, `(O.S.)`, `(CONT'D)`, переходи `CUT TO:`, діалог у дві колонки, розриви сторінок із `(MORE)`. Після вставки з PDF відступи губляться, і рядок великими літерами може бути ім'ям, заголовком сцени, переходом чи позначкою `LATER`.
+ADR-006 requires that the lines from the LLM, joined in shot order, match the lines of the scene. For that, a parser has to find the lines in the scene text. The example from the assignment is written in the `CLAIRE: text` format. The classic screenplay format (Final Draft, WriterDuet, Celtx, Fountain markup) is different: the name on its own line, stage directions in parentheses, `(V.O.)`, `(O.S.)`, `(CONT'D)`, transitions like `CUT TO:`, dual-column dialogue, page breaks with `(MORE)`. After pasting from a PDF, indentation is lost, and an all-caps line can be a name, a scene heading, a transition, or a marker like `LATER`.
 
-## Чинники рішення
+## Decision Drivers
 
-- Повне покриття формату з ТЗ.
-- Несподіваний формат не блокує роботу.
-- Помилка зрозуміла і моделі (щоб виправила), і Ані.
-- Розбіжність у розділових знаках на межі поділу репліки не валить перевірку.
+- Full coverage of the format from the assignment.
+- An unexpected format does not block work.
+- The error is clear both to the model (so it can correct) and to Anya (the producer).
+- A punctuation mismatch at the point where a line is split does not fail the check.
 
-## Розглянуті варіанти
+## Considered Options
 
-1. **Лише формат `NAME: текст`**, інші формати — без перевірки дослівності, з приміткою.
-2. **Варіант 1 + класичний формат** — +30–45 хв, багато крайових випадків, яких немає в ТЗ.
-3. **LLM витягає репліки сама** — перевірка моделі її ж відповіддю.
-4. **(Розглянуто 2026-12-18 після рев'ю.) Розбіжність діалогу на останній спробі — попередження, а не провал:** приймати шоти з `dialogueCheck: 'mismatch'`, якщо інших помилок немає. Рятує сцену, де парсер склеїв ремарку з реплікою, але послаблює обов'язкове правило ADR-006: скорочену чи переставлену репліку теж буде прийнято.
+1. **Only the `NAME: text` format**; other formats skip the verbatim check, with a note.
+2. **Option 1 + the classic format** — +30–45 min, many edge cases that are not in the assignment.
+3. **The LLM extracts the lines itself** — checking the model against its own response.
+4. **(Considered 2026-12-18 after review.) A dialogue mismatch on the last attempt is a warning, not a failure:** accept shots with `dialogueCheck: 'mismatch'` if there are no other errors. This saves a scene where the parser joined a stage direction to a line, but weakens the mandatory rule of ADR-006: a shortened or reordered line would be accepted too.
 
-## Рішення
+## Decision Outcome
 
-**Обрано варіант 1**, бо він повністю покриває вхідні дані ТЗ, а на інших форматах чесно пропускає перевірку замість хибних помилок.
+**Chosen option: 1**, because it fully covers the assignment's input, and on other formats it honestly skips the check instead of producing false errors.
 
-- Парсер: абзаци розділяються порожніми рядками; репліка — абзац, що відповідає `^([A-Z][A-Z .'-]*):\s`; переноси рядків усередині абзацу склеюються; ім'я — у нижній регістр. Абзаци без двокрапки (`LATER.`, `A WAITER sets down…`) — не репліки.
-- Нормалізація: нижній регістр; однакові лапки й апострофи; без розділових знаків, крім апострофа всередині слова; пробіли схлопуються.
-- Порівнюються послідовності пар `(мовець, слово)` — ловить і скорочення, і перестановку, і передачу слів іншому персонажу.
-- Помилка — перша розбіжність: «Dialogue differs from the scene starting at word N (speaker): expected "…", got "…"».
-- Реплік у форматі `NAME:` не знайдено → розбиття без перевірки дослівності; Аня бачить примітку «No `NAME: line` dialogue found — dialogue check skipped».
-- ~~Мовець, якого немає в базі персонажів, — зрозуміла помилка ще до виклику LLM.~~ Замінено ADR-028: розбиття йде без перевірки дослівності, з приміткою, хто не знайшовся.
-- Ручні правки Ані на дослівність не перевіряються.
-- Варіант 4 відхилено: дослівність лишається обов'язковою, розбіжність після трьох спроб — провал розбиття. Ціна парсера описана в наслідках і в README.
+- Parser: paragraphs are separated by blank lines; a line is a paragraph that matches `^([A-Z][A-Z .'-]*):\s`; line breaks inside a paragraph are joined; the name is lowercased. Paragraphs without a colon (`LATER.`, `A WAITER sets down…`) are not lines.
+- Normalization: lowercase; uniform quotes and apostrophes; no punctuation except an apostrophe inside a word; whitespace collapsed.
+- Sequences of `(speaker, word)` pairs are compared — this catches shortening, reordering, and words given to another character.
+- The error is the first mismatch: "Dialogue differs from the scene starting at word N (speaker): expected "…", got "…"".
+- No lines in the `NAME:` format found → the split runs without the verbatim check; Anya sees the note "No `NAME: line` dialogue found — dialogue check skipped".
+- ~~A speaker not in the character list — a clear error before the LLM call.~~ Superseded by ADR-028: the split runs without the verbatim check, with a note saying who was not found.
+- Anya's manual edits are not checked for verbatim dialogue.
+- Option 4 is rejected: verbatim dialogue stays mandatory, and a mismatch after three attempts fails the split. The cost of the parser is described in the consequences and in the README.
 
-## Наслідки
+## Consequences
 
-- Добре: ~20 хв з unit-тестами; формат ТЗ покрито повністю; помилка придатна для виправлення моделлю.
-- Погано: для класичного формату — найімовірнішого в реальних сценаріях — перевірки дослівності немає.
-- Погано: ремарка в наступному рядку після репліки без порожнього рядка (`MAYA: Then tell me.` + `She walks away.`) склеюється з реплікою. Правильна відповідь моделі тоді не проходить перевірку, і на це можуть піти всі три платні спроби. Сцена з ТЗ має порожні рядки, тож її це не зачіпає; README просить ставити порожній рядок після репліки.
-- Переглянути, коли: Аня вставляє сценарії з програм для сценаристів — тоді парсер класичного формату (Fountain) або імпорт файлів `.fdx` / `.fountain`. Або коли сцени в реальній роботі часто падають через склеєну ремарку — тоді варіант 4 чи розумніший поділ абзаців.
+- Good: ~20 min with unit tests; the assignment's format is fully covered; the error is usable by the model for a correction.
+- Bad: for the classic format — the most likely one in real screenplays — there is no verbatim check.
+- Bad: a stage direction on the next line after a line of dialogue with no blank line between them (`MAYA: Then tell me.` + `She walks away.`) is joined to the line. A correct model response then fails the check, and all three paid attempts can be spent on it. The scene from the assignment has blank lines, so it is not affected; the README asks for a blank line after each line of dialogue.
+- Revisit when: Anya pastes screenplays from screenwriting software — then a classic-format parser (Fountain) or import of `.fdx` / `.fountain` files. Or when scenes in real work often fail because of a joined stage direction — then option 4 or smarter paragraph splitting.
 
-## Посилання
+## More Information
 
 - ADR-006, ADR-014; `docs/backlog-additions.md`.
