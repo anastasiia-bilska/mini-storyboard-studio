@@ -39,7 +39,7 @@ npm test                              # unit and component tests (Vitest)
 npx playwright install chromium       # once, before the first E2E run
 npm run test:e2e                      # the full path in a browser (Playwright)
 npm run smoke:llm                     # 5 real LLM runs on the assignment scene, needs a key
-npm run lint && npm run format:check
+npm run typecheck && npm run lint && npm run format:check
 ```
 
 - **E2E** starts its own server and client on ports 3101 and 5273 with a fresh database `data/e2e.db` and `STUDIO_TEST_MODE=e2e`. In that mode the LLM is replaced by a fixed answer with 9 valid shots, generation takes 50–200 ms, and the first take of shots 2 and 5 fails. It follows the assignment's path: split, generate all, retry the two failures, approve all nine, reload.
