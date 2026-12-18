@@ -17,12 +17,16 @@ test('Anya goes from scene to all shots approved', async ({ page }) => {
   for (const n of [2, 5]) {
     await shotRow(page, n).click();
     await page.getByRole('button', { name: 'Generate new take' }).click();
-    await expect(shotRow(page, n).getByText('Done', { exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(shotRow(page, n).getByText('Done', { exact: true })).toBeVisible({
+      timeout: 15_000,
+    });
   }
 
   for (let n = 1; n <= 9; n++) {
     await shotRow(page, n).click();
-    await expect(shotRow(page, n).getByText('Done', { exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(shotRow(page, n).getByText('Done', { exact: true })).toBeVisible({
+      timeout: 15_000,
+    });
     await page.getByRole('button', { name: 'Approve' }).click();
   }
 
