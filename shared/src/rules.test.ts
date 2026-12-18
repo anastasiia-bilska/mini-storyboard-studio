@@ -66,6 +66,11 @@ describe('validateShots', () => {
   test('a shot without a line is ok', () => {
     expect(validateShots([shot({ line: null })], IDS)).toEqual([]);
   });
+
+  test("issues name the shot by its position, not by the model's n", () => {
+    const issues = validateShots([shot({ n: 1 }), shot({ n: 1, duration: 9, line: null })], IDS);
+    expect(issues).toEqual([{ shot: 2, field: 'duration', message: 'Duration 9 s; allowed 2–6' }]);
+  });
 });
 
 describe('validateShotEdit', () => {

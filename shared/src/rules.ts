@@ -29,21 +29,23 @@ function lineIssues(
   return issues;
 }
 
+// Shots are numbered by position: the model's `n` can repeat or skip (the store renumbers too).
 export function validateShots(shots: LlmShot[], characterIds: string[]): Issue[] {
-  return shots.flatMap((s) => {
+  return shots.flatMap((s, i) => {
+    const shot = i + 1;
     const issues: Issue[] = [];
     if (s.duration < 2 || s.duration > 6) {
       issues.push({
-        shot: s.n,
+        shot,
         field: 'duration',
         message: `Duration ${s.duration} s; allowed 2–6`,
       });
     }
     for (const id of s.characters) {
       if (!characterIds.includes(id))
-        issues.push({ shot: s.n, field: 'characters', message: `Unknown character "${id}"` });
+        issues.push({ shot, field: 'characters', message: `Unknown character "${id}"` });
     }
-    return [...issues, ...lineIssues(s.line, s.duration, s.characters, s.n)];
+    return [...issues, ...lineIssues(s.line, s.duration, s.characters, shot)];
   });
 }
 

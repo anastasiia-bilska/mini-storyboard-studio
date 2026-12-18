@@ -5,8 +5,8 @@ export const ShotSchema = z.object({
   duration: z.number(),
   characters: z.array(z.string()),
   extras: z.array(z.string()).default([]),
-  action: z.string().min(1),
-  line: z.object({ speaker: z.string(), text: z.string().min(1) }).nullable(),
+  action: z.string().trim().min(1),
+  line: z.object({ speaker: z.string(), text: z.string().trim().min(1) }).nullable(),
 });
 
 export const LlmResponseSchema = z.object({ shots: z.array(ShotSchema).min(1) });

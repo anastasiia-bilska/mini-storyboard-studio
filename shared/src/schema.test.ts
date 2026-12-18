@@ -10,3 +10,12 @@ test('missing extras defaults to []', () => {
 test('duration as a string is a parse error', () => {
   expect(LlmResponseSchema.safeParse({ shots: [{ ...raw, duration: '4' }] }).success).toBe(false);
 });
+
+test('an action of only spaces is a parse error', () => {
+  expect(LlmResponseSchema.safeParse({ shots: [{ ...raw, action: '   ' }] }).success).toBe(false);
+});
+
+test('a line of only spaces is a parse error', () => {
+  const line = { speaker: 'claire', text: '  ' };
+  expect(LlmResponseSchema.safeParse({ shots: [{ ...raw, line }] }).success).toBe(false);
+});
