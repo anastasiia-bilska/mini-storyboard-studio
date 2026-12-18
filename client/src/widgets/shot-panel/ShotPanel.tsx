@@ -80,12 +80,15 @@ function Block({ label, children }: { label: string; children: ReactNode }) {
 
 type PlaceholderTake = { status: string; error: string | null; startedAt: number | null };
 
-const placeholderText = (take: PlaceholderTake, takeNumber: number, now: number) =>
-  take.status === 'error'
-    ? `Take ${takeNumber} failed: ${take.error ?? 'no reason given'}. Generate a new take.`
-    : take.status === 'queued'
-      ? 'Waiting in the queue'
-      : `Generating the frame · ${formatElapsed(now - (take.startedAt ?? now))}`;
+function placeholderText(take: PlaceholderTake, takeNumber: number, now: number) {
+  if (take.status === 'error') {
+    return `Take ${takeNumber} failed: ${take.error ?? 'no reason given'}. Generate a new take.`;
+  }
+
+  if (take.status === 'queued') return 'Waiting in the queue';
+
+  return `Generating the frame · ${formatElapsed(now - (take.startedAt ?? now))}`;
+}
 
 // ← and → step through the shots, unless Anya is typing, on tabs, or in a dialog.
 function useArrowKeys(onPrev?: () => void, onNext?: () => void) {
@@ -100,38 +103,72 @@ function useArrowKeys(onPrev?: () => void, onNext?: () => void) {
       )
         return;
       const element = event.target instanceof HTMLElement ? event.target : null;
+
       const busy =
         element?.isContentEditable ||
         ['INPUT', 'TEXTAREA', 'SELECT'].includes(element?.tagName ?? '') ||
         ['tab', 'slider'].includes(element?.getAttribute('role') ?? '') ||
         document.querySelector('[role="dialog"]') !== null;
+
       if (busy) return;
-      if (event.key === 'ArrowLeft') onPrev?.();
-      else if (event.key === 'ArrowRight') onNext?.();
-      else return;
-      event.preventDefault();
+
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        onPrev?.();
+
+        return;
+      }
+
+      if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        onNext?.();
+      }
     };
+
     window.addEventListener('keydown', onKey);
+
     return () => window.removeEventListener('keydown', onKey);
   }, [onPrev, onNext]);
 }
 
 // Mounted with key={shot.id}, so the picked take resets when another shot is selected.
+// The take the panel shows. On the slot for the new text it is empty until generated, then it
+// follows the new take; otherwise the picked take, else the default one.
+function viewingTake(shot: ShotView, pickedId: string | null, onSlot: boolean, awaiting: boolean) {
+  if (!onSlot) return shot.takes.find((take) => take.id === pickedId) ?? pickViewingTake(shot);
+  if (awaiting) return null;
+
+  return shot.takes.at(-1) ?? null;
+}
+
+function emptyFrameText(
+  shot: ShotView,
+  viewing: PlaceholderTake | null,
+  viewingNumber: number,
+  awaiting: boolean,
+  now: number,
+) {
+  if (viewing) return placeholderText(viewing, viewingNumber, now);
+  if (awaiting)
+    return `Take ${shot.takes.length + 1} for v${shot.version} is not generated yet. Press Generate.`;
+
+  return 'No takes yet';
+}
+
 export function ShotPanel({ shot, refresh, nav, onPreviewFromHere }: Props) {
   const [pickedId, setPickedId] = useState<string | null>(null);
   // After an edit the shot has an empty take for the new text, waiting for Generate; older takes
   // keep their own text (ADR-031). It is shown first unless a take is approved.
   const awaiting = shot.takes.length > 0 && shot.takes.every((take) => take.beforeEdit);
   const onSlot = pickedId === NEW || (pickedId === null && awaiting && !shot.approvedTakeId);
-  const viewing = onSlot
-    ? awaiting
-      ? null
-      : (shot.takes.at(-1) ?? null) // the slot was just generated: follow the new take
-    : (shot.takes.find((take) => take.id === pickedId) ?? pickViewingTake(shot));
+
+  const viewing = viewingTake(shot, pickedId, onSlot, awaiting);
+
   const viewingNumber = viewing ? shot.takes.indexOf(viewing) + 1 : 0;
   const inWork = viewing?.status === 'queued' || viewing?.status === 'generating';
   const now = useNow(shot.status === 'generating' || viewing?.status === 'generating');
   const active = isShotActive(shot);
+
   useArrowKeys(nav?.onPrev, nav?.onNext);
   const approvedNumber = shot.takes.findIndex((take) => take.id === shot.approvedTakeId) + 1;
   const drafted = useDraftedShotIds().has(shot.id);
@@ -145,6 +182,7 @@ export function ShotPanel({ shot, refresh, nav, onPreviewFromHere }: Props) {
   const old = !editing && viewing?.beforeEdit ? viewing : null;
   const shown = old?.shotText ? { ...shot, ...old.shotText } : shot;
   const shownVersion = old?.shotText ? old.shotVersion : shot.version;
+
   const failedNote =
     shot.status === 'error' && last?.status === 'error'
       ? `Take ${lastIndex + 1} failed: ${last.error ?? 'no reason given'}.` +
@@ -265,11 +303,7 @@ export function ShotPanel({ shot, refresh, nav, onPreviewFromHere }: Props) {
                 <Stack spacing={1.5} sx={{ alignItems: 'center', p: 2 }}>
                   {inWork && <CircularProgress size={28} />}
                   <Typography color="text.secondary">
-                    {viewing
-                      ? placeholderText(viewing, viewingNumber, now)
-                      : awaiting
-                        ? `Take ${shot.takes.length + 1} for v${shot.version} is not generated yet. Press Generate.`
-                        : 'No takes yet'}
+                    {emptyFrameText(shot, viewing, viewingNumber, awaiting, now)}
                   </Typography>
                 </Stack>
               )}
@@ -388,6 +422,7 @@ export function ShotPanel({ shot, refresh, nav, onPreviewFromHere }: Props) {
                 <Stack direction="row" spacing={1}>
                   {shot.characters.map((id) => {
                     const character = CHARACTERS.find((candidate) => candidate.id === id);
+
                     // Focusable, so the description is reachable from the keyboard too.
                     return (
                       <Tooltip

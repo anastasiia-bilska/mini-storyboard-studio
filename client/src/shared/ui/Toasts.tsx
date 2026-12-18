@@ -38,9 +38,11 @@ export function Toast({ onClose, autoHide, children }: ToastProps) {
   const close = () => setOpen(false);
   // The parent passes a new onClose on every poll; the timer must not restart because of it.
   const closable = useRef(onClose !== null);
+
   useEffect(() => {
     if (!autoHide || !closable.current) return;
     const id = setTimeout(() => setOpen(false), autoHide);
+
     return () => clearTimeout(id);
   }, [autoHide]);
 

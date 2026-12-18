@@ -28,7 +28,9 @@ type Props = {
 
 const move = (ids: string[], from: number, to: number) => {
   const next = [...ids];
+
   next.splice(to, 0, ...next.splice(from, 1));
+
   return next;
 };
 
@@ -42,16 +44,20 @@ export function ShotList({ shots, selectedId, onSelect, onReorder }: Props) {
   const { run, busy, error } = useCommand();
 
   const byId = new Map(shots.map((shot) => [shot.id, shot]));
+
   const ordered = order
     ? order.map((id) => byId.get(id)).filter((shot): shot is ShotView => shot !== undefined)
     : shots;
+
   const approved = shots.filter((shot) => shot.approvedTakeId).length;
+
   const visible =
     filter === 'all' || reordering ? ordered : ordered.filter((shot) => !shot.approvedTakeId);
 
   const save = (ids: string[]) => {
     if (!onReorder || ids.join() === shots.map((shot) => shot.id).join()) return setOrder(null);
     setOrder(ids);
+
     void run(async () => {
       try {
         await onReorder(ids);
@@ -60,6 +66,7 @@ export function ShotList({ shots, selectedId, onSelect, onReorder }: Props) {
       }
     });
   };
+
   const ids = () => ordered.map((shot) => shot.id);
 
   return (
@@ -104,6 +111,7 @@ export function ShotList({ shots, selectedId, onSelect, onReorder }: Props) {
               event.preventDefault();
               const all = order ?? ids();
               const from = all.indexOf(dragId);
+
               if (from !== index) setOrder(move(all, from, index));
             }}
             onDragEnd={() => {

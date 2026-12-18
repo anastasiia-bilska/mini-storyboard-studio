@@ -4,7 +4,9 @@ export const readSceneParam = (): string | null =>
 
 export function writeSceneParam(sceneId: string | null) {
   const url = new URL(window.location.href);
+
+  url.searchParams.delete('scene');
   if (sceneId) url.searchParams.set('scene', sceneId);
-  else url.searchParams.delete('scene');
+
   window.history.replaceState(null, '', url);
 }

@@ -7,6 +7,7 @@ import { pickViewingTake } from './pickViewingTake';
 export function TakeThumb({ shot }: { shot: ShotView }) {
   const take = pickViewingTake(shot);
   const src = take?.status === 'done' ? take.imageUrl : null;
+
   return (
     <Box
       data-testid="thumb"

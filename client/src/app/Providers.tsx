@@ -13,6 +13,7 @@ const theme = createTheme({
       styleOverrides: {
         root: ({ theme, ownerState }) => {
           const main = theme.palette[ownerState.severity ?? 'info'].main;
+
           return {
             backgroundColor: alpha(main, 0.16),
             borderColor: main,

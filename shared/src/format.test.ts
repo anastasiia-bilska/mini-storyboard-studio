@@ -21,6 +21,7 @@ describe('formatAttemptSummary', () => {
       attempt(1, ['Shot 2: Action is required', 'Shot 5: Too many words'], 700),
       attempt(2, [], 930),
     ];
+
     expect(formatAttemptSummary(attempts)).toBe(
       'Split on attempt 2 of 3 · 2 issues fixed · 1630 tokens',
     );
@@ -28,6 +29,7 @@ describe('formatAttemptSummary', () => {
 
   test('unknown token counts are skipped in the sum', () => {
     const attempts = [attempt(1, ['Response is not valid JSON'], null), attempt(2, [], 500)];
+
     expect(formatAttemptSummary(attempts)).toBe(
       'Split on attempt 2 of 3 · 1 issue fixed · 500 tokens',
     );

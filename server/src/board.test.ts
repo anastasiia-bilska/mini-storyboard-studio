@@ -27,13 +27,17 @@ beforeEach(() => {
   db.insertShots(sceneId, [SHOT, { ...SHOT, n: 2 }]);
   shotId = db.listShots(sceneId)[0].id;
 });
+
 afterEach(() => db.close());
 
 const doneTake = (version = 1) => {
   const take = db.insertTake(shotId, version, 2000);
+
   db.setTakeStatus(take.id, { status: 'done', imageUrl: 'https://img', finishedAt: 3000 });
+
   return take;
 };
+
 const edit = (over = {}) => ({ baseVersion: 1, action: SHOT.action, line: SHOT.line, ...over });
 const view = () => getSnapshot(db, sceneId, true).shots[0];
 
@@ -50,11 +54,13 @@ describe('database', () => {
 describe('editShot', () => {
   test('is refused while the shot has a queued take; shot unchanged', () => {
     db.insertTake(shotId, 1, 2000);
+
     expect(editShot(db, shotId, edit({ action: 'Claire stands' }))).toEqual({
       ok: false,
       code: 409,
       message: 'Editing is available after generation finishes',
     });
+
     expect(view().action).toBe(SHOT.action);
   });
 
@@ -68,10 +74,12 @@ describe('editShot', () => {
 
   test('a real change bumps the version, drops approval, marks old takes before edit', () => {
     const take = doneTake();
+
     expect(approve(db, shotId, take.id)).toEqual({ ok: true });
 
     expect(editShot(db, shotId, edit({ action: 'Claire stands' }))).toEqual({ ok: true });
     const shot = view();
+
     expect(shot.action).toBe('Claire stands');
     expect(shot.version).toBe(2);
     expect(shot.approvedTakeId).toBeNull();
@@ -85,6 +93,7 @@ describe('editShot', () => {
 
   test('rejects a line over the word budget', () => {
     const line = { speaker: 'claire', text: Array(11).fill('word').join(' ') };
+
     expect(editShot(db, shotId, edit({ line }))).toEqual({
       ok: false,
       code: 400,
@@ -94,6 +103,7 @@ describe('editShot', () => {
 
   test('spaces around the text are trimmed and are not a change', () => {
     const line = { speaker: 'claire', text: ` ${SHOT.line!.text} ` };
+
     expect(editShot(db, shotId, edit({ action: `${SHOT.action}  `, line }))).toEqual({ ok: true });
     expect(view()).toMatchObject({ version: 1, action: SHOT.action, line: SHOT.line });
   });
@@ -118,12 +128,14 @@ describe('db.tx', () => {
 
   test('a failed transaction leaves nothing behind', () => {
     const other = db.createScene('other', 1000);
+
     expect(() =>
       db.tx(() => {
         db.insertShots(other, [SHOT]);
         throw new Error('boom');
       }),
     ).toThrow('boom');
+
     expect(db.listShots(other)).toEqual([]);
   });
 });
@@ -132,21 +144,25 @@ describe('approve', () => {
   test('approves a take made before the last edit; the take keeps its own text', () => {
     const old = doneTake();
     const before = db.getShot(shotId)!.action;
+
     editShot(db, shotId, edit({ action: 'Claire stands' }));
     expect(approve(db, shotId, old.id)).toEqual({ ok: true });
     const kept = db.listTakes(shotId).find((take) => take.id === old.id)!;
+
     expect(kept.shotText?.action).toBe(before);
     expect(db.getShot(shotId)!.approvedTakeId).toBe(old.id);
   });
 
   test('rejects a failed take', () => {
     const take = db.insertTake(shotId, 1, 2000);
+
     db.setTakeStatus(take.id, { status: 'error', error: 'Generation failed', finishedAt: 3000 });
     expect(approve(db, shotId, take.id)).toMatchObject({ ok: false, code: 400 });
   });
 
   test('approves a finished take of the current version and counts progress', () => {
     const take = doneTake();
+
     expect(approve(db, shotId, take.id)).toEqual({ ok: true });
     expect(getSnapshot(db, sceneId, true).progress).toEqual({ approved: 1, total: 2 });
   });
@@ -166,6 +182,7 @@ describe('approve', () => {
   test('approving another take replaces the previous one', () => {
     const first = doneTake();
     const second = doneTake();
+
     approve(db, shotId, first.id);
     approve(db, shotId, second.id);
     expect(view().approvedTakeId).toBe(second.id);
@@ -182,11 +199,13 @@ describe('getSnapshot', () => {
 
   test('shots are numbered by position, whatever n the model sent', () => {
     const other = db.createScene('other', 1000);
+
     db.insertShots(other, [
       { ...SHOT, n: 3 },
       { ...SHOT, n: 3 },
       { ...SHOT, n: 7 },
     ]);
+
     expect(db.listShots(other).map((shot) => shot.n)).toEqual([1, 2, 3]);
   });
 
@@ -201,6 +220,7 @@ describe('getSnapshot', () => {
   test('survives closing and reopening the same file', () => {
     approve(db, shotId, doneTake().id);
     const before = getSnapshot(db, sceneId, true);
+
     db.close();
     db = openDb(path);
     expect(getSnapshot(db, sceneId, true)).toEqual(before);
@@ -210,6 +230,7 @@ describe('getSnapshot', () => {
 describe('scene list (ADR-010)', () => {
   const titles = (database: Db) =>
     getSnapshot(database, null, true).scenes.map((scene) => scene.title);
+
   const DAY = Date.UTC(2026, 11, 18);
 
   test('a scene heading becomes a short title; the time of day is dropped', () => {
@@ -230,6 +251,7 @@ describe('scene list (ADR-010)', () => {
 
   test('an unknown scene id falls back to the latest scene', () => {
     const latest = db.createScene('INT. KITCHEN', 5000);
+
     expect(getSnapshot(db, 'gone', true).scene?.id).toBe(latest);
   });
 });

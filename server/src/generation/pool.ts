@@ -6,7 +6,9 @@ export function createPool(opts: { limit: number; run: (takeId: string) => Promi
   const next = () => {
     while (active < opts.limit && queue.length > 0) {
       const id = queue.shift()!;
+
       active++;
+
       Promise.resolve()
         .then(() => opts.run(id))
         .catch((err) => console.error(`generation ${id} crashed:`, err)) // one failure never stops the pool

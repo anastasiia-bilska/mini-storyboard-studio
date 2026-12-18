@@ -18,8 +18,10 @@ export async function simulateTake(
   deps: { decide: Decide; sleep: Sleep },
 ): Promise<string> {
   const { ms, fail } = deps.decide(take);
+
   await deps.sleep(ms);
   if (fail) throw new Error(SIMULATED_FAILURE);
+
   return `https://picsum.photos/seed/${take.id}/360/640`;
 }
 
@@ -29,14 +31,18 @@ export function startGeneration(
   deps: { decide: Decide; sleep: Sleep; now?: () => number },
 ) {
   const now = deps.now ?? Date.now;
+
   return createPool({
     limit: 3,
     run: async (takeId) => {
       const take = db.getTake(takeId);
+
       if (!take) return;
       db.setTakeStatus(takeId, { status: 'generating', startedAt: now() });
+
       try {
         const imageUrl = await simulateTake(take, deps);
+
         db.setTakeStatus(takeId, { status: 'done', imageUrl, finishedAt: now() });
       } catch (err) {
         db.setTakeStatus(takeId, {

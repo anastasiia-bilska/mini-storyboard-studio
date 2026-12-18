@@ -11,6 +11,7 @@ const SHOT: LlmShot = {
   action: 'Claire sits down',
   line: { speaker: 'claire', text: "You weren't supposed to find out like this." },
 };
+
 const reply = (shots: unknown, tokens = 100) => ({ text: JSON.stringify({ shots }), tokens });
 const VALID = reply([SHOT], 812);
 const TOO_LONG = reply([{ ...SHOT, duration: 7 }]);
@@ -18,17 +19,22 @@ const TOO_LONG = reply([{ ...SHOT, duration: 7 }]);
 /** Fake LLM: answers in order, records each conversation as it was at call time. */
 function fakeLlm(answers: (ReturnType<typeof reply> | Error)[]) {
   const calls: LlmMessage[][] = [];
+
   const llm: LlmClient = async (_system, messages) => {
     calls.push(structuredClone(messages));
     const next = answers[calls.length - 1];
+
     if (!next) throw new Error('unexpected extra call');
     if (next instanceof Error) throw next;
+
     return next;
   };
+
   return { llm, calls };
 }
 
 let clock = 0;
+
 const run = (llm: LlmClient, currents: number[] = [], sceneText = 'INT. ROOFTOP') =>
   splitScene(
     { llm, now: () => (clock += 5) },
@@ -40,6 +46,7 @@ describe('splitScene', () => {
   test('a valid first answer is accepted with one attempt and its tokens', async () => {
     const { llm } = fakeLlm([VALID]);
     const result = await run(llm);
+
     expect(result).toMatchObject({ ok: true, shots: [SHOT] });
     expect(result.attempts).toEqual([{ n: 1, errors: [], tokens: 812, ms: 5 }]);
   });
@@ -53,9 +60,11 @@ describe('splitScene', () => {
     expect(result.attempts).toHaveLength(2);
     expect(currents).toEqual([1, 2]);
     const second = calls[1];
+
     expect(
       second.some((message) => message.role === 'model' && message.text === TOO_LONG.text),
     ).toBe(true);
+
     expect(second.at(-1)?.text).toContain('Duration 7 s; allowed 2–6');
   });
 
@@ -80,6 +89,7 @@ describe('splitScene', () => {
   test('a wrong JSON shape is an attempt with schema errors', async () => {
     const { llm } = fakeLlm([reply([{ ...SHOT, duration: '4' }]), VALID]);
     const result = await run(llm);
+
     expect(result.attempts[0].errors[0]).toMatch(/^Shot 1: duration: /);
   });
 
@@ -88,9 +98,11 @@ describe('splitScene', () => {
     const result = await run(llm);
 
     expect(result).toMatchObject({ ok: false, failure: 'LLM call failed: timeout after 30 s' });
+
     expect(result.attempts).toEqual([
       { n: 1, errors: ['timeout after 30 s'], tokens: null, ms: 5 },
     ]);
+
     expect(calls).toHaveLength(1);
   });
 
@@ -106,6 +118,7 @@ describe('splitScene', () => {
 
   describe('dialogue check (ADR-017)', () => {
     const SCENE = "CLAIRE: You weren't supposed to find out like this.";
+
     const SHORTENED = reply([
       { ...SHOT, line: { speaker: 'claire', text: "You weren't supposed" } },
     ]);
@@ -114,11 +127,13 @@ describe('splitScene', () => {
       const { llm } = fakeLlm([
         reply([{ ...SHOT, line: { speaker: 'claire', text: 'Anything.' } }]),
       ]);
+
       expect(await run(llm)).toMatchObject({ ok: true, dialogueCheck: 'skipped' });
     });
 
     test('matching dialogue passes the check', async () => {
       const { llm } = fakeLlm([VALID]);
+
       expect(await run(llm, [], SCENE)).toMatchObject({ ok: true, dialogueCheck: 'ok' });
     });
 
@@ -129,6 +144,7 @@ describe('splitScene', () => {
           { ...SHOT, n: 2, characters: ['maya'], line: { speaker: 'maya', text: 'No.' } },
         ]),
       ]);
+
       expect(await run(llm, [], 'CLAIRE: Sit.\nMAYA: No.')).toMatchObject({
         ok: true,
         dialogueCheck: 'ok',
@@ -137,6 +153,7 @@ describe('splitScene', () => {
 
     test('a character speaking in a format the parser cannot read: split without the check, with its own reason', async () => {
       const { llm } = fakeLlm([reply([{ ...SHOT, line: { speaker: 'claire', text: 'Sit.' } }])]);
+
       expect(await run(llm, [], 'CLAIRE: Sit.\n\nMaya: Hi.')).toMatchObject({
         ok: true,
         dialogueCheck: 'unreadable',
@@ -147,10 +164,12 @@ describe('splitScene', () => {
       const { llm, calls } = fakeLlm([
         reply([{ ...SHOT, line: { speaker: 'claire', text: 'Sit.' } }]),
       ]);
+
       expect(await run(llm, [], 'CLAIRE: Sit.\n\nJOHN: Hi.')).toMatchObject({
         ok: true,
         dialogueCheck: 'unknown_speaker',
       });
+
       expect(calls).toHaveLength(1);
     });
 
@@ -159,7 +178,9 @@ describe('splitScene', () => {
         reply([{ ...SHOT, line: { speaker: 'claire', text: 'Sit.' } }]),
         reply([{ ...SHOT, line: { speaker: 'claire', text: 'Sit down now.' } }]),
       ]);
+
       const result = await run(llm, [], 'CLAIRE: Sit down now.\n\nTime: 8pm. Rain.');
+
       expect(result).toMatchObject({ ok: true, dialogueCheck: 'ok' });
       expect(calls).toHaveLength(2);
     });
@@ -169,9 +190,11 @@ describe('splitScene', () => {
       const result = await run(llm, [], SCENE);
 
       expect(result).toMatchObject({ ok: true, dialogueCheck: 'ok' });
+
       expect(result.attempts[0].errors).toEqual([
         'Dialogue differs from the scene starting at word 4 (claire): expected "to find out like this", got "(nothing)"',
       ]);
+
       expect(calls[1].at(-1)?.text).toContain('starting at word 4 (claire)');
     });
   });

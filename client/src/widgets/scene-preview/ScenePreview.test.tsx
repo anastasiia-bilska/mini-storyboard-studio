@@ -14,12 +14,15 @@ const take = (id: string, imageUrl: string) => ({
   ...makeTake({ id, imageUrl }),
   beforeEdit: false,
 });
+
 const shots = [
   makeShot({ id: 'a', n: 1, duration: 4, takes: [take('t1', '/a.png')] }),
   makeShot({ id: 'b', n: 2, duration: 3, takes: [] }),
   makeShot({ id: 'c', n: 3, duration: 2, takes: [take('t3', '/c.png')] }),
 ];
+
 const current = () => screen.getByRole('button', { current: true });
+
 afterEach(() => vi.useRealTimers());
 
 test('plays each shot for its duration; a shot without a frame holds a placeholder', () => {
@@ -37,6 +40,7 @@ test('plays each shot for its duration; a shot without a frame holds a placehold
 
 test('Preview from here starts at that shot; the sequence seeks; Open shot hands its id back', () => {
   const onOpenShot = vi.fn();
+
   render(<ScenePreview shots={shots} startShotId="c" onOpenShot={onOpenShot} onClose={vi.fn()} />);
   expect(current().textContent).toMatch(/^Shot 3/);
   fireEvent.click(screen.getByText('Shot 2', { selector: 'p' }));
@@ -48,16 +52,22 @@ test('Preview from here starts at that shot; the sequence seeks; Open shot hands
 test('closing the preview while the video is recording stops it and downloads nothing', async () => {
   let finish!: (blob: Blob) => void;
   let signal: AbortSignal | undefined;
+
   vi.mocked(recordScene).mockImplementation((_shots, _progress, abortSignal) => {
     signal = abortSignal;
+
     return new Promise((resolve) => (finish = resolve));
   });
+
   const createUrl = vi.fn(() => 'blob:x');
+
   vi.stubGlobal('URL', { ...URL, createObjectURL: createUrl, revokeObjectURL: vi.fn() });
+
   try {
     const { unmount } = render(
       <ScenePreview shots={shots} startShotId={null} onOpenShot={vi.fn()} onClose={vi.fn()} />,
     );
+
     fireEvent.click(screen.getByRole('button', { name: 'Download video' }));
     expect(signal?.aborted).toBe(false);
     unmount();

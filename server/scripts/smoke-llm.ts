@@ -22,27 +22,35 @@ export function ruleOf(error: string): string {
   if (/Unknown character/.test(error)) return 'characters';
   if (/words; maximum/.test(error)) return 'words';
   if (/is not in this shot's characters/.test(error)) return 'speaker';
+
   return 'other';
 }
 
 export async function runSmoke(llm: LlmClient, runs: number, now: () => number): Promise<Row[]> {
   const rows: Row[] = [];
+
   for (let run = 1; run <= runs; run++) {
     const started = now();
+
     const result = await splitScene(
       { llm, now },
       { sceneText: EXAMPLE_SCENE, characters: CHARACTERS },
       () => {},
     );
+
     const callFailed = !result.ok && result.failure.startsWith('LLM call failed');
     const counts = new Map<string, number>();
+
     for (const attempt of result.attempts) {
       for (const error of attempt.errors) {
         const rule = callFailed ? 'call' : ruleOf(error);
+
         counts.set(rule, (counts.get(rule) ?? 0) + 1);
       }
     }
+
     const known = result.attempts.filter((attempt) => attempt.tokens !== null);
+
     rows.push({
       run,
       ok: result.ok,
@@ -52,6 +60,7 @@ export async function runSmoke(llm: LlmClient, runs: number, now: () => number):
       ms: now() - started,
     });
   }
+
   return rows;
 }
 
@@ -61,6 +70,7 @@ export function formatTable(rows: Row[]): string {
       .map((cell, index) => cell.padEnd([4, 7, 8, 24, 8, 6][index]))
       .join('')
       .trimEnd();
+
   return [
     cells(['run', 'result', 'attempt', 'issues', 'tokens', 'ms']),
     ...rows.map((row) =>
@@ -82,16 +92,22 @@ async function main() {
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
   }
+
   const apiKey = process.env.GEMINI_API_KEY;
+
   if (!apiKey) {
     console.error(
       'GEMINI_API_KEY is not set. Add it to .env in the project root (see .env.example).',
     );
+
     process.exit(1);
   }
+
   const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+
   console.log(`Model ${model}, 5 runs of the example scene, one after another.\n`);
   const rows = await runSmoke(createGeminiClient({ apiKey, model }), 5, Date.now);
+
   console.log(formatTable(rows));
   process.exit(rows.every((row) => row.ok) ? 0 : 1);
 }

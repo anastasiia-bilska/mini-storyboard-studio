@@ -8,23 +8,21 @@ import { Hint, SparklesIcon } from '../../shared/ui';
 // first: the shot has an empty take for its new text; the button is the main action then.
 type Props = { shot: ShotView; refresh: () => Promise<void>; first?: boolean };
 
+function generateHint(hasDraft: boolean, active: boolean, first: boolean) {
+  if (hasDraft) return 'Save or discard changes first';
+  if (active) return 'Wait until the current take finishes';
+  if (first) return 'Generate the frame for the new text';
+
+  return 'Generate one more frame for this shot';
+}
+
 export function GenerateTake({ shot, refresh, first }: Props) {
   const { run, busy, error } = useCommand();
   const hasDraft = useDraftedShotIds().has(shot.id);
+
   return (
     <>
-      <Hint
-        block
-        title={
-          hasDraft
-            ? 'Save or discard changes first'
-            : isShotActive(shot)
-              ? 'Wait until the current take finishes'
-              : first
-                ? 'Generate the frame for the new text'
-                : 'Generate one more frame for this shot'
-        }
-      >
+      <Hint block title={generateHint(hasDraft, isShotActive(shot), Boolean(first))}>
         <Button
           variant={first ? 'contained' : 'outlined'}
           fullWidth

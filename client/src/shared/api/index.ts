@@ -19,8 +19,11 @@ async function request<T>(
     headers: init.body === undefined ? undefined : { 'Content-Type': 'application/json' },
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
   });
+
   const body = await res.json().catch(() => ({}));
+
   if (!res.ok) throw new ApiError(res.status, body.message ?? `HTTP ${res.status}`, body.code);
+
   return body as T;
 }
 

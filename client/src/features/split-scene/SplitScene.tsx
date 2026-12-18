@@ -12,6 +12,13 @@ type Props = {
   refresh: () => Promise<void>;
 };
 
+function splitHint(llmConfigured: boolean, text: string) {
+  if (!llmConfigured) return 'Set the LLM API key on the server first';
+  if (text.trim() === '') return 'Paste a scene first';
+
+  return 'Ask the AI to split the scene into shots';
+}
+
 export function SplitScene({ board, onSceneCreated, refresh }: Props) {
   const { scene, llmConfigured } = board;
   const draftKey = sceneDraftKey(scene?.id);
@@ -27,24 +34,34 @@ export function SplitScene({ board, onSceneCreated, refresh }: Props) {
   // The draft exists only while the text differs from what the server already has (ADR-004).
   function edit(value: string) {
     setTyped(value);
-    if (value === (scene?.text ?? '')) clearDraft(draftKey);
-    else writeSceneDraft(draftKey, value);
+
+    if (value === (scene?.text ?? '')) {
+      clearDraft(draftKey);
+
+      return;
+    }
+
+    writeSceneDraft(draftKey, value);
   }
 
   async function submit() {
     setBusy(true);
     setError(null);
+
     try {
       // The server stores the text trimmed, so compare trimmed (otherwise a trailing newline makes an orphan scene).
       if (failed && text.trim() === scene.text) {
         await resplitScene(scene.id);
         clearDraft(draftKey);
         await refresh();
-      } else {
-        const { sceneId } = await createScene(text);
-        clearDraft(draftKey);
-        onSceneCreated(sceneId);
+
+        return;
       }
+
+      const { sceneId } = await createScene(text);
+
+      clearDraft(draftKey);
+      onSceneCreated(sceneId);
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Request failed');
     } finally {
@@ -67,15 +84,7 @@ export function SplitScene({ board, onSceneCreated, refresh }: Props) {
         />
         {error && <Alert severity="error">{error}</Alert>}
         <Stack direction="row" spacing={1}>
-          <Hint
-            title={
-              !llmConfigured
-                ? 'Set the LLM API key on the server first'
-                : text.trim() === ''
-                  ? 'Paste a scene first'
-                  : 'Ask the AI to split the scene into shots'
-            }
-          >
+          <Hint title={splitHint(llmConfigured, text)}>
             <Button
               variant="contained"
               loading={busy || running}

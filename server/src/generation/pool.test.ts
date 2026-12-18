@@ -13,6 +13,7 @@ function deferred() {
   let resolve!: () => void;
   let reject!: (error: Error) => void;
   const promise = new Promise<void>((res, rej) => ((resolve = res), (reject = rej)));
+
   return { promise, resolve, reject };
 }
 
@@ -21,17 +22,21 @@ describe('createPool', () => {
     const jobs = new Map<string, ReturnType<typeof deferred>>();
     const started: string[] = [];
     let maxActive = 0;
+
     const pool = createPool({
       limit: 3,
       run: async (id) => {
         started.push(id);
         maxActive = Math.max(maxActive, pool.active());
         const job = deferred();
+
         jobs.set(id, job);
         await job.promise;
       },
     });
+
     const ids = Array.from({ length: 9 }, (_slot, index) => `t${index + 1}`);
+
     ids.forEach((id) => pool.enqueue(id));
     await flush();
     expect(started).toEqual(['t1', 't2', 't3']);
@@ -44,10 +49,12 @@ describe('createPool', () => {
       jobs.get(id)?.resolve();
       await flush();
     }
+
     for (const id of ids) {
       jobs.get(id)!.resolve();
       await flush();
     }
+
     expect(started).toEqual(ids);
     expect(maxActive).toBe(3);
     expect(pool.active()).toBe(0);
@@ -55,7 +62,9 @@ describe('createPool', () => {
 
   test('one failing job does not stop the others', async () => {
     const done: string[] = [];
+
     vi.spyOn(console, 'error').mockImplementation(() => {});
+
     const pool = createPool({
       limit: 3,
       run: async (id) => {
@@ -63,6 +72,7 @@ describe('createPool', () => {
         done.push(id);
       },
     });
+
     Array.from({ length: 9 }, (_slot, index) => `t${index + 1}`).forEach((id) => pool.enqueue(id));
     await flush();
     expect(done).toHaveLength(8);
@@ -81,6 +91,7 @@ describe('simulator', () => {
   test('a successful take sleeps for its time and returns a 360×640 placeholder', async () => {
     const sleep = vi.fn(async () => {});
     const url = await simulateTake(take, { decide: () => ({ ms: 7000, fail: false }), sleep });
+
     expect(sleep).toHaveBeenCalledWith(7000);
     expect(url).toMatch(/^https:\/\/picsum\.photos\/seed\/[\w-]+\/360\/640$/);
   });
@@ -90,6 +101,7 @@ describe('simulator', () => {
       decide: () => ({ ms: 1, fail: true }),
       sleep: async () => {},
     });
+
     await expect(run).rejects.toThrow(SIMULATED_FAILURE);
   });
 });
@@ -98,14 +110,17 @@ describe('startGeneration', () => {
   test('writes generating, then done with the url or error with the message', async () => {
     const db = openDb(join(mkdtempSync(join(tmpdir(), 'studio-')), 'gen.db'));
     const sceneId = db.createScene('scene', 1);
+
     db.insertShots(sceneId, [
       { n: 1, duration: 3, characters: [], extras: [], action: 'a', line: null },
       { n: 2, duration: 3, characters: [], extras: [], action: 'b', line: null },
     ]);
+
     const [firstShot, secondShot] = db.listShots(sceneId);
     const ok = db.insertTake(firstShot.id, 1, 1);
     const bad = db.insertTake(secondShot.id, 1, 1);
     const gate = deferred();
+
     const generation = startGeneration(db, {
       decide: (take) => ({ ms: 1, fail: take.id === bad.id }),
       sleep: () => gate.promise,
@@ -121,11 +136,13 @@ describe('startGeneration', () => {
     await flush();
     expect(db.getTake(ok.id)).toMatchObject({ status: 'done', finishedAt: 42 });
     expect(db.getTake(ok.id)!.imageUrl).toContain('picsum.photos');
+
     expect(db.getTake(bad.id)).toMatchObject({
       status: 'error',
       error: SIMULATED_FAILURE,
       imageUrl: null,
     });
+
     db.close();
   });
 });

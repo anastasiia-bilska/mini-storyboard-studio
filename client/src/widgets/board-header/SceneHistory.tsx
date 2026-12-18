@@ -10,6 +10,7 @@ type Props = { scene: NonNullable<BoardSnapshot['scene']> };
 export function SceneHistory({ scene }: Props) {
   const [open, setOpen] = useState(false);
   const { attempts } = scene.split;
+
   return (
     <>
       <Hint title="The scene text and how the AI split it">

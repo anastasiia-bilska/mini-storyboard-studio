@@ -5,8 +5,10 @@ import type { Shot } from './types';
 export function buildImagePrompt(shot: Shot, characters: Character[]): string {
   const cast = shot.characters.flatMap((id) => {
     const character = characters.find((candidate) => candidate.id === id);
+
     return character ? [`${character.name}: ${character.look}, wearing ${character.outfit}`] : [];
   });
+
   return [
     shot.shotType && `Shot type: ${shot.shotType.replace('_', ' ')}.`,
     shot.setting && `Setting: ${shot.setting}.`,

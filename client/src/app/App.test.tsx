@@ -9,12 +9,14 @@ vi.mock('../shared/api', async (orig) => ({
   ...(await orig<typeof import('../shared/api')>()),
   getBoard: vi.fn(),
 }));
+
 const getBoardMock = vi.mocked(getBoard);
 
 const scenes = [
   { id: 'b', title: 'Garden', shots: 1, approved: 0 },
   { id: 'a', title: 'Rooftop restaurant', shots: 2, approved: 1 },
 ];
+
 const snapshot = (id: 'a' | 'b'): BoardSnapshot => ({
   llmConfigured: true,
   scenes,
@@ -32,6 +34,7 @@ beforeEach(() => {
   getBoardMock.mockReset();
   getBoardMock.mockImplementation(async (id) => snapshot(id === 'b' ? 'b' : 'a'));
 });
+
 afterEach(() => window.history.replaceState(null, '', '/'));
 
 test('the scene named in the URL is the one that is loaded', async () => {
@@ -57,6 +60,7 @@ test('New scene shows an empty form instead of the board and keeps the open scen
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'New scene' }));
 
   const field = (await screen.findByLabelText('Scene text')) as HTMLTextAreaElement;
+
   expect(field.value).toBe('');
   await vi.waitFor(() => expect(screen.queryAllByRole('listitem')).toHaveLength(0));
   expect(window.location.search).toBe('?scene=a');

@@ -4,6 +4,7 @@ import type { LlmShot } from './schema';
 
 const IDS = ['maya', 'claire'];
 const words = (count: number) => Array.from({ length: count }, () => 'word').join(' ');
+
 const shot = (over: Partial<LlmShot> = {}): LlmShot => ({
   n: 1,
   duration: 4,
@@ -34,6 +35,7 @@ describe('countWords / maxWords', () => {
 describe('validateShots', () => {
   test.each([1, 7])('duration %i s is rejected', (duration) => {
     const issues = validateShots([shot({ duration, line: null })], IDS);
+
     expect(issues).toEqual([
       { shot: 1, field: 'duration', message: `Duration ${duration} s; allowed 2–6` },
     ]);
@@ -45,7 +47,9 @@ describe('validateShots', () => {
 
   test('line fits the word budget: 15 words in 6 s is ok, 16 is not', () => {
     const line = (wordCount: number) => ({ speaker: 'claire', text: words(wordCount) });
+
     expect(validateShots([shot({ duration: 6, line: line(15) })], IDS)).toEqual([]);
+
     expect(validateShots([shot({ duration: 6, line: line(16) })], IDS)).toEqual([
       { shot: 1, field: 'line.text', message: '16 words; maximum 15' },
     ]);
@@ -55,11 +59,13 @@ describe('validateShots', () => {
     expect(validateShots([shot({ characters: ['waiter'], line: null })], IDS)).toEqual([
       { shot: 1, field: 'characters', message: 'Unknown character "waiter"' },
     ]);
+
     expect(validateShots([shot({ extras: ['waiter'] })], IDS)).toEqual([]);
   });
 
   test("speaker must be one of the shot's characters", () => {
     const issues = validateShots([shot({ line: { speaker: 'maya', text: 'Then tell me.' } })], IDS);
+
     expect(issues).toEqual([
       {
         shot: 1,
@@ -75,6 +81,7 @@ describe('validateShots', () => {
 
   test("issues name the shot by its position, not by the model's n", () => {
     const issues = validateShots([shot({ n: 1 }), shot({ n: 1, duration: 9, line: null })], IDS);
+
     expect(issues).toEqual([{ shot: 2, field: 'duration', message: 'Duration 9 s; allowed 2–6' }]);
   });
 });
@@ -84,6 +91,7 @@ describe('validateShotEdit', () => {
 
   test('applies the word budget of the shot', () => {
     const edit = { action: 'Claire waits', line: { speaker: 'claire', text: words(18) } };
+
     expect(validateShotEdit(edit, target)).toEqual([
       { shot: null, field: 'line.text', message: '18 words; maximum 15' },
     ]);
@@ -91,6 +99,7 @@ describe('validateShotEdit', () => {
 
   test('an empty or blank line is explained, not left to the schema', () => {
     const edit = { action: 'Claire waits', line: { speaker: 'claire', text: '   ' } };
+
     expect(validateShotEdit(edit, target)).toEqual([
       { shot: null, field: 'line.text', message: 'Line is empty' },
     ]);
@@ -98,6 +107,7 @@ describe('validateShotEdit', () => {
 
   test("applies the speaker rule against the shot's characters", () => {
     const edit = { action: 'Claire waits', line: { speaker: 'maya', text: 'Now.' } };
+
     expect(validateShotEdit(edit, target)).toEqual([
       {
         shot: null,

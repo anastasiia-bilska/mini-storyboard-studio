@@ -16,13 +16,18 @@ export function SceneName({ sceneId, title, refresh }: Props) {
 
   const save = () => {
     if (draft === null) return;
+
     if (cancelled.current) {
       cancelled.current = false;
+
       return setDraft(null);
     }
+
     const next = draft.trim();
+
     setDraft(null);
     if (next === title) return;
+
     void run(async () => {
       await renameScene(sceneId, next);
       await refresh();
