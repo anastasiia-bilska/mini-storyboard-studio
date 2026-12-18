@@ -144,9 +144,9 @@ describe('approve', () => {
     expect(getSnapshot(db, sceneId, true).progress).toEqual({ approved: 0, total: 2 });
   });
 
-  test('removing an approval that is not there is fine; an unknown shot is a 400', () => {
+  test('removing an approval that is not there is fine; an unknown shot is a 404', () => {
     expect(removeApproval(db, shotId)).toEqual({ ok: true });
-    expect(removeApproval(db, 'nope')).toMatchObject({ ok: false, code: 400 });
+    expect(removeApproval(db, 'nope')).toMatchObject({ ok: false, code: 404 });
   });
 
   test('approving another take replaces the previous one', () => {
