@@ -1,0 +1,75 @@
+import { useState } from 'react';
+import { Alert, Box, Button, Stack, TextField } from '@mui/material';
+import { EXAMPLE_SCENE, type BoardSnapshot } from '@studio/shared';
+import { createScene, resplitScene } from '../../shared/api';
+import { SplitStatus } from './SplitStatus';
+
+type Props = {
+  board: BoardSnapshot;
+  onSceneCreated: (sceneId: string) => void;
+  refresh: () => Promise<void>;
+};
+
+export function SplitScene({ board, onSceneCreated, refresh }: Props) {
+  const { scene, llmConfigured } = board;
+  const failed = scene?.split.status === 'failed';
+  const running = scene?.split.status === 'running';
+
+  // null = the user has not typed yet: show the stored text of the current scene.
+  const [typed, setTyped] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const text = typed ?? scene?.text ?? '';
+
+  async function submit() {
+    setBusy(true);
+    setError(null);
+    try {
+      if (failed && text === scene.text) {
+        await resplitScene(scene.id);
+        await refresh();
+      } else {
+        const { sceneId } = await createScene(text);
+        onSceneCreated(sceneId);
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Request failed');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Stack spacing={2}>
+      {/* Reserved height so the form does not jump when the status appears. */}
+      <Box sx={{ minHeight: 56 }}>
+        <SplitStatus scene={scene} llmConfigured={llmConfigured} />
+      </Box>
+      <Stack spacing={2} sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 1 }}>
+        <TextField
+          id="scene-text"
+          label="Scene text"
+          multiline
+          minRows={10}
+          fullWidth
+          value={text}
+          disabled={running}
+          onChange={(e) => setTyped(e.target.value)}
+        />
+        {error && <Alert severity="error">{error}</Alert>}
+        <Stack direction="row" spacing={1}>
+          <Button
+            variant="contained"
+            disabled={!llmConfigured || running || busy || text.trim() === ''}
+            onClick={submit}
+          >
+            {failed ? 'Try again' : 'Split into shots'}
+          </Button>
+          <Button disabled={running} onClick={() => setTyped(EXAMPLE_SCENE)}>
+            Use example
+          </Button>
+        </Stack>
+      </Stack>
+    </Stack>
+  );
+}

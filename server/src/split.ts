@@ -1,9 +1,13 @@
-import { LlmResponseSchema, validateShots, type Attempt, type LlmShot } from '@studio/shared';
+import {
+  LlmResponseSchema,
+  MAX_SPLIT_ATTEMPTS,
+  validateShots,
+  type Attempt,
+  type LlmShot,
+} from '@studio/shared';
 import type { Character } from './db';
 import { LlmCallError, type LlmClient, type LlmMessage } from './llm/gemini';
 import { buildCorrectionPrompt, buildScenePrompt, buildSystemPrompt } from './llm/prompt';
-
-const MAX_CALLS = 3; // first call + 2 corrections (ADR-014)
 
 type SplitResult =
   | { ok: true; shots: LlmShot[]; attempts: Attempt[] }
@@ -49,7 +53,7 @@ export async function splitScene(
   const messages: LlmMessage[] = [{ role: 'user', text: buildScenePrompt(input.sceneText) }];
   const attempts: Attempt[] = [];
 
-  for (let n = 1; n <= MAX_CALLS; n++) {
+  for (let n = 1; n <= MAX_SPLIT_ATTEMPTS; n++) {
     onAttempt(attempts, n);
     const started = deps.now();
     let reply;

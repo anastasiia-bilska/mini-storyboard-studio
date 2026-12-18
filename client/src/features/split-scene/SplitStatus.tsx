@@ -1,0 +1,82 @@
+import { Alert, AlertTitle, Box, Typography } from '@mui/material';
+import {
+  MAX_SPLIT_ATTEMPTS,
+  formatAttemptSummary,
+  type Attempt,
+  type BoardSnapshot,
+} from '@studio/shared';
+
+type Props = { scene: BoardSnapshot['scene']; llmConfigured: boolean };
+
+const issuesOf = (a: Attempt) => (
+  <Box component="ul" sx={{ m: 0, pl: 3 }}>
+    {a.errors.map((e, i) => (
+      <li key={i}>{e}</li>
+    ))}
+  </Box>
+);
+
+// Earlier attempts stay collapsed: they explain what was corrected, not what is wrong now.
+const earlier = (attempts: Attempt[]) =>
+  attempts
+    .filter((a) => a.errors.length > 0)
+    .map((a) => (
+      <Box component="details" key={a.n} sx={{ mt: 1 }}>
+        <summary>
+          Attempt {a.n} · {a.errors.length} {a.errors.length === 1 ? 'issue' : 'issues'}
+        </summary>
+        {issuesOf(a)}
+      </Box>
+    ));
+
+export function SplitStatus({ scene, llmConfigured }: Props) {
+  if (!llmConfigured) {
+    return (
+      <Alert severity="warning">
+        <AlertTitle>The LLM API key is not set</AlertTitle>
+        Add <code>GEMINI_API_KEY</code> to the <code>.env</code> file in the project root and
+        restart the server. The key stays on the server and is never shown here.
+      </Alert>
+    );
+  }
+  if (!scene) return null;
+
+  const { status, attempts, failure, currentAttempt } = scene.split;
+
+  if (status === 'running') {
+    return (
+      <Alert severity="info">
+        {currentAttempt > 1
+          ? `AI is correcting the response · attempt ${currentAttempt} of ${MAX_SPLIT_ATTEMPTS}`
+          : 'AI is splitting the scene into shots…'}
+      </Alert>
+    );
+  }
+
+  if (status === 'failed') {
+    const last = attempts[attempts.length - 1];
+    if (failure !== 'Validation failed' || !last) {
+      return <Alert severity="error">{failure ?? 'Splitting failed'}</Alert>;
+    }
+    return (
+      <Alert severity="error">
+        <AlertTitle>
+          Validation failed · attempt {last.n} of {MAX_SPLIT_ATTEMPTS}
+        </AlertTitle>
+        {issuesOf(last)}
+        <Typography variant="body2" sx={{ mt: 1 }}>
+          No invalid shots were added. Edit your text or try again.
+        </Typography>
+        {earlier(attempts.slice(0, -1))}
+      </Alert>
+    );
+  }
+
+  if (attempts.length === 0) return null;
+  return (
+    <Alert severity="success">
+      {formatAttemptSummary(attempts)}
+      {earlier(attempts.slice(0, -1))}
+    </Alert>
+  );
+}

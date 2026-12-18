@@ -31,6 +31,7 @@
 | [023](023-short-submission-message.md) | Коротке повідомлення контакту при здачі, подробиці — у README | Accepted | 2026-12-17 |
 | [024](024-private-repo-public-at-submission.md) | Приватний репозиторій на `anastasiia-bilska` під час роботи, публічний при здачі | Accepted | 2026-12-17 |
 | [025](025-npm-engine-strict.md) | `.npmrc` з `engine-strict=true` — зупиняти встановлення на старому Node (уточнює 011) | Accepted | 2026-12-17 |
+| [026](026-frontend-fsd-lite.md) | Фронтенд за Feature-Sliced Design без шарів `pages` і `processes` | Accepted | 2026-12-18 |
 | [027](027-status-from-current-version-takes.md) | Статус шота й «Generate all» рахуються лише за дублями поточної версії (частково замінює 016) | Accepted | 2026-12-18 |
 
 ADR 012–016 записано за підсумком рішень попередніх сесій. Звірити з переліком у `docs/backlog.md` попередньої сесії: якщо там інші номери або рішення, яких тут немає, — узгодити.
