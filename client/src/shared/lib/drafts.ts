@@ -1,0 +1,83 @@
+import { useMemo, useSyncExternalStore } from 'react';
+import type { LlmShot } from '@studio/shared';
+
+// Drafts live in localStorage so a reload loses nothing (ADR-004). A draft exists only while it
+// differs from the server's values; callers clear it when the values match again.
+// ponytail: abandoned drafts are never cleaned up; localStorage holds ~5 MB per origin
+// (≈ 5 000 drafts of ~1 KB). Add a TTL by `updatedAt` if that ever gets close.
+
+export const NEW_SCENE_KEY = 'draft:new-scene';
+const SHOT_PREFIX = 'draft:shot:';
+
+export type ShotDraft = { baseVersion: number; action: string; line: LlmShot['line'] };
+
+const listeners = new Set<() => void>();
+const emit = () => listeners.forEach((l) => l());
+function subscribe(onChange: () => void) {
+  listeners.add(onChange);
+  window.addEventListener('storage', onChange); // other tabs
+  return () => {
+    listeners.delete(onChange);
+    window.removeEventListener('storage', onChange);
+  };
+}
+
+function read(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null; // storage blocked: the editor still works, it just cannot restore
+  }
+}
+function write(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // full or blocked: the text stays in the field, only the restore is lost
+  }
+  emit();
+}
+export function clearDraft(key: string) {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // nothing to remove
+  }
+  emit();
+}
+
+export const readSceneDraft = () => read(NEW_SCENE_KEY);
+export const writeSceneDraft = (text: string) => write(NEW_SCENE_KEY, text);
+
+export function readShotDraft(shotId: string): ShotDraft | null {
+  const raw = read(SHOT_PREFIX + shotId);
+  if (raw === null) return null;
+  try {
+    const d = JSON.parse(raw);
+    return Number.isInteger(d?.baseVersion) && typeof d.action === 'string' ? d : null;
+  } catch {
+    return null;
+  }
+}
+export const writeShotDraft = (shotId: string, draft: ShotDraft) =>
+  write(SHOT_PREFIX + shotId, JSON.stringify(draft));
+export const clearShotDraft = (shotId: string) => clearDraft(SHOT_PREFIX + shotId);
+
+// A joined string is the snapshot: useSyncExternalStore needs a value that compares equal.
+function draftedIds(): string {
+  try {
+    return Object.keys(localStorage)
+      .filter((k) => k.startsWith(SHOT_PREFIX))
+      .map((k) => k.slice(SHOT_PREFIX.length))
+      .sort()
+      .join(',');
+  } catch {
+    return '';
+  }
+}
+
+/** Ids of the shots that have an unsaved local draft; follows changes while mounted. */
+export function useDraftedShotIds(): Set<string> {
+  const ids = useSyncExternalStore(subscribe, draftedIds);
+  return useMemo(() => new Set(ids ? ids.split(',') : []), [ids]);
+}

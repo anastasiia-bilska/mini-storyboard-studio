@@ -6,6 +6,7 @@ Paste a scene, let an LLM split it into shots, generate takes for every shot, ed
 - **Generate:** image generation is **simulated** as the assignment describes: 5–20 s per take, about one in five fails, at most three run at once, the rest wait in a queue. Frames are placeholders from `picsum.photos`, so they need internet access.
 - **Shot list:** every row has a 9:16 thumbnail (the approved take, else the latest finished one, else a placeholder tinted by status) ([ADR-008](docs/adr/008-list-and-panel-layout.md)). The header has `Generate all (N)` for shots without a take of their current version and `Retry failed (N)` for shots whose current take failed; a shot edited after a failed take counts for the first button, not the second ([ADR-027](docs/adr/027-status-from-current-version-takes.md)).
 - **Optional shot fields:** the model may also return `title`, `shot_type` (`wide`, `medium`, `close_up`, `insert`) and `setting` ([ADR-006](docs/adr/006-llm-shot-contract.md)). A wrong value is dropped silently and never costs a correction attempt. The list shows the title (or the first four words of the action), the panel shows the shot type and the setting; the prompt asks the model to update the setting after a time jump such as `LATER`.
+- **Drafts:** the scene text and unsaved shot edits are kept in `localStorage` (`draft:new-scene`, `draft:shot:<id>`), so a reload loses nothing ([ADR-004](docs/adr/004-drafts-in-localstorage.md)). A draft exists only while it differs from the saved values; it is cleared by a successful save or split, `Cancel` or `Discard draft`, and kept after an error. If the shot changed on the server meanwhile, saving answers `Shot changed since this draft` and the draft stays until Anya discards it. A shot with a draft shows `Unsaved draft` in the list, its `Generate new take` is off, and `Generate all` / `Retry failed` skip it and say how many were skipped. Only the shot's action and line are editable, so the draft does not carry `setting`. Abandoned drafts are never cleaned up (about 5 000 fit in the browser's quota).
 - **Edit and approve:** a shot cannot be edited while one of its takes is queued or generating. A take made before an edit is marked `Before edit` and cannot be approved.
 
 ## Requirements
@@ -88,7 +89,6 @@ Not run yet: no API key was available while writing this. Run `npm run smoke:llm
 Left out for time; each item has a decision record in [`docs/adr`](docs/adr/README.md).
 
 - The dialogue check covers only the `NAME: text` format; screenplay formats with the name on its own line (Fountain, Final Draft) are split without it.
-- Unsaved drafts in `localStorage` ([ADR-004](docs/adr/004-drafts-in-localstorage.md)). Today an unsaved edit is lost when another shot is selected or the page is reloaded, and so is the scene text.
 - Scene switcher ([ADR-010](docs/adr/010-minimal-scene-switcher.md)). Today the board shows the most recent scene.
 - Image prompt panel and "Remove approval".
 - Not planned: mobile layout, light theme, reordering shots and the scene preview player ([design review](docs/design-review.md)).

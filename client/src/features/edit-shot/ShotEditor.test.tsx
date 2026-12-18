@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { ApiError, patchShot } from '../../shared/api';
+import { readShotDraft } from '../../shared/lib';
 import { makeShot } from '../../shared/testing';
 import { ShotEditor } from './index';
 
@@ -91,5 +92,78 @@ describe('ShotEditor', () => {
   test('a shot without dialogue has no Line field', () => {
     render(<ShotEditor shot={makeShot({ line: null })} locked={false} refresh={vi.fn()} />);
     expect(screen.queryByLabelText('Line')).toBeNull();
+  });
+});
+
+describe('ShotEditor drafts (ADR-004)', () => {
+  const stored = () => readShotDraft('s1');
+  const discard = () => screen.getByRole('button', { name: 'Discard draft' });
+
+  test('an unsaved edit is restored after the editor is mounted again', () => {
+    const first = render(<ShotEditor shot={shot} locked={false} refresh={vi.fn()} />);
+    type('Action', 'Claire stands');
+    type('Line', 'Hi');
+    first.unmount();
+
+    render(<ShotEditor shot={shot} locked={false} refresh={vi.fn()} />);
+    expect(field('Action').value).toBe('Claire stands');
+    expect(field('Line').value).toBe('Hi');
+    expect(save().disabled).toBe(false);
+    expect(stored()).toEqual({
+      baseVersion: 3,
+      action: 'Claire stands',
+      line: { speaker: 'claire', text: 'Hi' },
+    });
+  });
+
+  test('the draft goes away after a successful save', async () => {
+    patchMock.mockResolvedValue({ ok: true });
+    render(
+      <ShotEditor shot={shot} locked={false} refresh={vi.fn().mockResolvedValue(undefined)} />,
+    );
+    type('Action', 'Claire stands');
+    expect(stored()).not.toBeNull();
+    fireEvent.click(save());
+    await vi.waitFor(() => expect(stored()).toBeNull());
+  });
+
+  test('the draft stays after a stale-version conflict, which offers to discard it', async () => {
+    patchMock.mockRejectedValue(new ApiError(409, 'Shot changed since this draft'));
+    render(<ShotEditor shot={shot} locked={false} refresh={vi.fn()} />);
+    type('Action', 'Claire stands');
+    fireEvent.click(save());
+
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'Shot changed since this draft',
+    );
+    expect(stored()?.action).toBe('Claire stands');
+    fireEvent.click(discard());
+    expect(stored()).toBeNull();
+    expect(field('Action').value).toBe('Claire sits');
+  });
+
+  test('the draft stays after a network error', async () => {
+    patchMock.mockRejectedValue(new Error('Failed to fetch'));
+    render(<ShotEditor shot={shot} locked={false} refresh={vi.fn()} />);
+    type('Action', 'Claire stands');
+    fireEvent.click(save());
+    expect((await screen.findByRole('alert')).textContent).toContain('Failed to fetch');
+    expect(stored()?.action).toBe('Claire stands');
+    expect(screen.queryByRole('button', { name: 'Discard draft' })).toBeNull();
+  });
+
+  test('typing the stored values back leaves no draft', () => {
+    render(<ShotEditor shot={shot} locked={false} refresh={vi.fn()} />);
+    type('Action', 'Claire stands');
+    type('Action', 'Claire sits');
+    expect(stored()).toBeNull();
+  });
+
+  test('Cancel restores the stored values and removes the draft', () => {
+    render(<ShotEditor shot={shot} locked={false} refresh={vi.fn()} />);
+    type('Line', 'Hi');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(field('Line').value).toBe('Hello there');
+    expect(stored()).toBeNull();
   });
 });

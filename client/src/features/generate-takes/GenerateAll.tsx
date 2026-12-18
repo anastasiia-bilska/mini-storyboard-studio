@@ -12,6 +12,7 @@ export function GenerateAll({ shots, refresh }: Props) {
     <>
       <Button
         variant="outlined"
+        sx={{ whiteSpace: 'nowrap' }}
         disabled={busy || todo.length === 0}
         onClick={() =>
           run(async () => {

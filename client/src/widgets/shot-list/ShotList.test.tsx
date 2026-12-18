@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
+import { writeShotDraft } from '../../shared/lib';
 import { makeShot, makeTake } from '../../shared/testing';
 import { ShotList } from './index';
 
@@ -69,4 +70,12 @@ test('the row shows the model title, or the first words of the action', () => {
   expect(within(rows[0]).getByText('Maya waits')).toBeTruthy();
   expect(within(rows[1]).getByText('Claire arrives out of')).toBeTruthy();
   expect(within(rows[1]).getByText('Shot 2')).toBeTruthy();
+});
+
+test('a row with a local draft says so', () => {
+  writeShotDraft('b', { baseVersion: 1, action: 'Changed', line: null });
+  render(<ShotList shots={shots} selectedId="a" onSelect={vi.fn()} />);
+  const rows = screen.getAllByRole('listitem');
+  expect(within(rows[1]).getByText('Unsaved draft')).toBeTruthy();
+  expect(within(rows[0]).queryByText('Unsaved draft')).toBeNull();
 });

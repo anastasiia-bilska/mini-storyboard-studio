@@ -122,3 +122,27 @@ describe('SplitScene', () => {
     expect(resplitSceneMock).not.toHaveBeenCalled();
   });
 });
+
+describe('SplitScene draft (ADR-004)', () => {
+  test('the typed scene text is restored after a reload', () => {
+    const first = render(<SplitScene board={board()} onSceneCreated={vi.fn()} refresh={vi.fn()} />);
+    fireEvent.change(field(), { target: { value: 'INT. KITCHEN' } });
+    first.unmount();
+
+    setup(board());
+    expect(field().value).toBe('INT. KITCHEN');
+  });
+
+  test('a successful split clears the draft; a failed one keeps it', async () => {
+    createSceneMock.mockRejectedValueOnce(new Error('Failed to fetch'));
+    setup(board());
+    fireEvent.change(field(), { target: { value: 'INT. KITCHEN' } });
+    fireEvent.click(button('Split into shots'));
+    await screen.findByText('Failed to fetch');
+    expect(localStorage.getItem('draft:new-scene')).toBe('INT. KITCHEN');
+
+    createSceneMock.mockResolvedValueOnce({ sceneId: 'n1' });
+    fireEvent.click(button('Split into shots'));
+    await vi.waitFor(() => expect(localStorage.getItem('draft:new-scene')).toBeNull());
+  });
+});

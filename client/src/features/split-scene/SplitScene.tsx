@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Alert, Box, Button, Stack, TextField } from '@mui/material';
 import { EXAMPLE_SCENE, type BoardSnapshot } from '@studio/shared';
 import { createScene, resplitScene } from '../../shared/api';
+import { clearDraft, NEW_SCENE_KEY, readSceneDraft, writeSceneDraft } from '../../shared/lib';
 import { SplitStatus } from './SplitStatus';
 
 type Props = {
@@ -16,10 +17,17 @@ export function SplitScene({ board, onSceneCreated, refresh }: Props) {
   const running = scene?.split.status === 'running';
 
   // null = the user has not typed yet: show the stored text of the current scene.
-  const [typed, setTyped] = useState<string | null>(null);
+  const [typed, setTyped] = useState<string | null>(() => readSceneDraft());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const text = typed ?? scene?.text ?? '';
+
+  // The draft exists only while the text differs from what the server already has (ADR-004).
+  function edit(value: string) {
+    setTyped(value);
+    if (value === (scene?.text ?? '')) clearDraft(NEW_SCENE_KEY);
+    else writeSceneDraft(value);
+  }
 
   async function submit() {
     setBusy(true);
@@ -27,9 +35,11 @@ export function SplitScene({ board, onSceneCreated, refresh }: Props) {
     try {
       if (failed && text === scene.text) {
         await resplitScene(scene.id);
+        clearDraft(NEW_SCENE_KEY);
         await refresh();
       } else {
         const { sceneId } = await createScene(text);
+        clearDraft(NEW_SCENE_KEY);
         onSceneCreated(sceneId);
       }
     } catch (e) {
@@ -54,7 +64,7 @@ export function SplitScene({ board, onSceneCreated, refresh }: Props) {
           fullWidth
           value={text}
           disabled={running}
-          onChange={(e) => setTyped(e.target.value)}
+          onChange={(e) => edit(e.target.value)}
         />
         {error && <Alert severity="error">{error}</Alert>}
         <Stack direction="row" spacing={1}>
@@ -65,7 +75,7 @@ export function SplitScene({ board, onSceneCreated, refresh }: Props) {
           >
             {failed ? 'Try again' : 'Split into shots'}
           </Button>
-          <Button disabled={running} onClick={() => setTyped(EXAMPLE_SCENE)}>
+          <Button disabled={running} onClick={() => edit(EXAMPLE_SCENE)}>
             Use example
           </Button>
         </Stack>

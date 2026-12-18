@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { ApiError, generate } from '../../shared/api';
+import { writeShotDraft } from '../../shared/lib';
 import { makeShot } from '../../shared/testing';
 import { GenerateAll, GenerateTake, RetryFailed } from './index';
 
@@ -52,6 +53,15 @@ describe('GenerateTake', () => {
     expect(
       (screen.getByRole('button', { name: 'Generate new take' }) as HTMLButtonElement).disabled,
     ).toBe(true);
+  });
+
+  test('is disabled with a hint while the shot has a local draft', () => {
+    writeShotDraft('x', { baseVersion: 1, action: 'Changed', line: null });
+    render(<GenerateTake shot={makeShot({ id: 'x', status: 'done' })} refresh={vi.fn()} />);
+    expect(
+      (screen.getByRole('button', { name: 'Generate new take' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    expect(screen.getByText('Save or discard changes first')).toBeTruthy();
   });
 
   test('shows the server message when the request fails', async () => {
