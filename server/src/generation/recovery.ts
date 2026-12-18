@@ -1,0 +1,13 @@
+import type { Db } from '../db';
+
+/** After a restart: interrupted takes fail, queued ones resume in queue order (ADR-015). */
+export function recover(db: Db, pool: { enqueue(takeId: string): void }) {
+  for (const take of db.listTakesByStatus('generating')) {
+    db.setTakeStatus(take.id, {
+      status: 'error',
+      error: 'Interrupted by server restart',
+      finishedAt: Date.now(),
+    });
+  }
+  for (const take of db.listTakesByStatus('queued')) pool.enqueue(take.id);
+}
