@@ -18,14 +18,27 @@ export const hasActiveTake = (takes: Take[]): boolean =>
 export const shotStatus = (takes: Take[], version: number): ShotStatus =>
   takes.filter((t) => t.shotVersion === version).at(-1)?.status ?? 'not_started';
 
+/** "INT. ROOFTOP RESTAURANT — EVENING" → "Rooftop restaurant"; nothing usable → "Untitled scene · date" (ADR-010). */
+export function sceneTitle(text: string, createdAt: number): string {
+  const first = text.split('\n').find((l) => l.trim()) ?? '';
+  const heading = first
+    .replace(/^\s*(INT\.?\/EXT|INT|EXT|I\/E)\b\.?/, '')
+    .split(/\s+[—–-]\s+/)[0]
+    .trim()
+    .slice(0, 40);
+  if (!heading) return `Untitled scene · ${new Date(createdAt).toISOString().slice(0, 10)}`;
+  return heading[0].toUpperCase() + heading.slice(1).toLowerCase();
+}
+
 export function getSnapshot(db: Db, sceneId: string | null, llmConfigured: boolean): BoardSnapshot {
   const scenes = db.listScenes().map((s) => ({
     id: s.id,
-    title: s.text.split('\n')[0].trim(),
+    title: sceneTitle(s.text, s.createdAt),
     shots: s.shots,
     approved: s.approved,
   }));
-  const scene = db.getScene(sceneId ?? scenes[0]?.id ?? '');
+  // An unknown id (a stale ?scene= link) falls back to the latest scene.
+  const scene = db.getScene(sceneId ?? '') ?? db.getScene(scenes[0]?.id ?? '');
   const shots = scene
     ? db.listShots(scene.id).map((shot) => {
         const takes = db.listTakes(shot.id);
