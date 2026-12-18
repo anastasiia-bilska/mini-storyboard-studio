@@ -1,0 +1,94 @@
+import {
+  validateShotEdit,
+  type BoardSnapshot,
+  type LlmShot,
+  type ShotStatus,
+  type Take,
+} from '@studio/shared';
+import type { Db } from './db';
+
+export type Result = { ok: true } | { ok: false; code: 409 | 404 | 400; message: string };
+
+/** A queued or generating take: the shot is busy (no edits, no second take). */
+export const hasActiveTake = (takes: Take[]): boolean =>
+  takes.some((t) => t.status === 'queued' || t.status === 'generating');
+
+/** Status of the latest take of the current version, or not_started (ADR-016, ADR-027). */
+export const shotStatus = (takes: Take[], version: number): ShotStatus =>
+  takes.filter((t) => t.shotVersion === version).at(-1)?.status ?? 'not_started';
+
+export function getSnapshot(db: Db, sceneId: string | null, llmConfigured: boolean): BoardSnapshot {
+  const scenes = db.listScenes().map((s) => ({
+    id: s.id,
+    title: s.text.split('\n')[0].trim(),
+    shots: s.shots,
+    approved: s.approved,
+  }));
+  const scene = db.getScene(sceneId ?? scenes[0]?.id ?? '');
+  const shots = scene
+    ? db.listShots(scene.id).map((shot) => {
+        const takes = db.listTakes(shot.id);
+        return {
+          ...shot,
+          status: shotStatus(takes, shot.version),
+          takes: takes.map((t) => ({ ...t, beforeEdit: t.shotVersion !== shot.version })),
+        };
+      })
+    : [];
+  const count = (status: ShotStatus) => shots.filter((s) => s.status === status).length;
+  return {
+    llmConfigured,
+    scenes,
+    scene,
+    shots,
+    progress: { approved: shots.filter((s) => s.approvedTakeId).length, total: shots.length },
+    counts: { queued: count('queued'), generating: count('generating'), failed: count('error') },
+  };
+}
+
+export function editShot(
+  db: Db,
+  shotId: string,
+  draft: { baseVersion: number; action: string; line: LlmShot['line'] },
+): Result {
+  const input = {
+    ...draft,
+    action: draft.action.trim(),
+    line: draft.line && { ...draft.line, text: draft.line.text.trim() },
+  };
+  // Checks and write in one transaction (ADR-003): the UI lock is only a hint.
+  return db.tx(() => {
+    const shot = db.getShot(shotId);
+    if (!shot) return { ok: false, code: 404, message: 'Shot not found' };
+    if (hasActiveTake(db.listTakes(shotId))) {
+      return { ok: false, code: 409, message: 'Editing is available after generation finishes' };
+    }
+    if (input.baseVersion !== shot.version)
+      return { ok: false, code: 409, message: 'Shot changed since this draft' };
+    if (!input.action) return { ok: false, code: 400, message: 'Action is required' };
+    const issues = validateShotEdit(input, shot);
+    if (issues.length)
+      return { ok: false, code: 400, message: issues.map((i) => i.message).join('; ') };
+
+    const unchanged =
+      input.action === shot.action && JSON.stringify(input.line) === JSON.stringify(shot.line);
+    if (!unchanged)
+      db.updateShot(shotId, { action: input.action, line: input.line, version: shot.version + 1 });
+    return { ok: true };
+  });
+}
+
+export function approve(db: Db, shotId: string, takeId: string): Result {
+  return db.tx(() => {
+    const shot = db.getShot(shotId);
+    const take = db.listTakes(shotId).find((t) => t.id === takeId);
+    if (!shot || !take) return { ok: false, code: 404, message: 'Take not found' };
+    if (take.status !== 'done')
+      return { ok: false, code: 400, message: 'Only finished takes can be approved' };
+    if (take.shotVersion !== shot.version) {
+      return { ok: false, code: 400, message: 'This take was made before the last edit' };
+    }
+    db.setApproval(shotId, takeId);
+    return { ok: true };
+  });
+}
