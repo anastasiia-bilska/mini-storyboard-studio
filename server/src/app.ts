@@ -1,6 +1,6 @@
 import Fastify from 'fastify';
 import { z } from 'zod';
-import { ShotSchema, type Attempt } from '@studio/shared';
+import { ShotSchema, parseDialogue, type Attempt } from '@studio/shared';
 import { approve, editShot, getSnapshot, hasActiveTake, type Result } from './board';
 import type { Db } from './db';
 import type { LlmClient } from './llm/gemini';
@@ -61,6 +61,7 @@ export function buildApp(deps: {
               attempts: result.attempts,
               failure: null,
               currentAttempt: result.attempts.length,
+              dialogueCheck: result.dialogueCheck,
             });
           });
         } else {
@@ -92,6 +93,12 @@ export function buildApp(deps: {
     if (!llm) return res.code(503).send(NO_API_KEY);
     const body = parse(SceneBody, req.body);
     if ('error' in body) return res.code(400).send({ message: body.error });
+    const ids = db.listCharacters().map((c) => c.id);
+    const stranger = parseDialogue(body.text).find((l) => !ids.includes(l.speaker));
+    if (stranger) {
+      const message = `Unknown speaker "${stranger.speaker}": the character list has ${ids.join(', ')}`;
+      return res.code(400).send({ message });
+    }
     if (db.isSplitRunning()) return res.code(409).send(SPLIT_BUSY);
     const sceneId = db.createScene(body.text, now());
     runSplit(sceneId, body.text, llm);

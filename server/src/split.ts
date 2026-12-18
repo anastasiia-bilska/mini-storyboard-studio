@@ -1,5 +1,8 @@
 import {
   LlmResponseSchema,
+  compareDialogue,
+  parseDialogue,
+  type DialogueLine,
   MAX_SPLIT_ATTEMPTS,
   validateShots,
   type Attempt,
@@ -10,7 +13,7 @@ import { LlmCallError, type LlmClient, type LlmMessage } from './llm/gemini';
 import { buildCorrectionPrompt, buildScenePrompt, buildSystemPrompt } from './llm/prompt';
 
 type SplitResult =
-  | { ok: true; shots: LlmShot[]; attempts: Attempt[] }
+  | { ok: true; shots: LlmShot[]; attempts: Attempt[]; dialogueCheck: 'ok' | 'skipped' }
   | { ok: false; attempts: Attempt[]; failure: string };
 
 /** `shots.0.duration` → `Shot 1: duration`: the model sees shots numbered from 1. */
@@ -21,10 +24,11 @@ function issuePath(path: PropertyKey[]): string {
   return path.join('.') || 'response';
 }
 
-/** Parse → schema → rules. Returns the shots or the errors to send back to the model. */
+/** Parse → schema → rules → dialogue. Returns the shots or the errors to send back to the model. */
 function validateReply(
   text: string,
   characterIds: string[],
+  dialogue: DialogueLine[],
 ): { shots: LlmShot[] } | { errors: string[] } {
   let json: unknown;
   try {
@@ -40,6 +44,9 @@ function validateReply(
   }
   const issues = validateShots(parsed.data.shots, characterIds);
   if (issues.length) return { errors: issues.map((i) => `Shot ${i.shot}: ${i.message}`) };
+  // No NAME: lines in the scene → nothing to compare with (ADR-017).
+  const diff = dialogue.length ? compareDialogue(dialogue, parsed.data.shots) : null;
+  if (diff) return { errors: [diff.message] };
   return { shots: parsed.data.shots };
 }
 
@@ -50,6 +57,7 @@ export async function splitScene(
 ): Promise<SplitResult> {
   const system = buildSystemPrompt(input.characters);
   const characterIds = input.characters.map((c) => c.id);
+  const dialogue = parseDialogue(input.sceneText);
   const messages: LlmMessage[] = [{ role: 'user', text: buildScenePrompt(input.sceneText) }];
   const attempts: Attempt[] = [];
 
@@ -64,10 +72,13 @@ export async function splitScene(
       attempts.push({ n, errors: [err.message], tokens: null, ms: deps.now() - started });
       return { ok: false, attempts, failure: `LLM call failed: ${err.message}` };
     }
-    const result = validateReply(reply.text, characterIds);
+    const result = validateReply(reply.text, characterIds, dialogue);
     const errors = 'errors' in result ? result.errors : [];
     attempts.push({ n, errors, tokens: reply.tokens, ms: deps.now() - started });
-    if ('shots' in result) return { ok: true, shots: result.shots, attempts };
+    if ('shots' in result) {
+      const dialogueCheck = dialogue.length ? 'ok' : 'skipped';
+      return { ok: true, shots: result.shots, attempts, dialogueCheck };
+    }
     messages.push(
       { role: 'model', text: reply.text },
       { role: 'user', text: buildCorrectionPrompt(errors) },

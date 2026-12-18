@@ -29,10 +29,10 @@ function fakeLlm(answers: (ReturnType<typeof reply> | Error)[]) {
 }
 
 let clock = 0;
-const run = (llm: LlmClient, currents: number[] = []) =>
+const run = (llm: LlmClient, currents: number[] = [], sceneText = 'INT. ROOFTOP') =>
   splitScene(
     { llm, now: () => (clock += 5) },
-    { sceneText: 'INT. ROOFTOP', characters: CHARACTERS },
+    { sceneText, characters: CHARACTERS },
     (_attempts, current) => currents.push(current),
   );
 
@@ -90,5 +90,35 @@ describe('splitScene', () => {
       { n: 1, errors: ['timeout after 30 s'], tokens: null, ms: 5 },
     ]);
     expect(calls).toHaveLength(1);
+  });
+
+  describe('dialogue check (ADR-017)', () => {
+    const SCENE = "CLAIRE: You weren't supposed to find out like this.";
+    const SHORTENED = reply([
+      { ...SHOT, line: { speaker: 'claire', text: "You weren't supposed" } },
+    ]);
+
+    test('a scene without NAME: lines is split without the check and says so', async () => {
+      const { llm } = fakeLlm([
+        reply([{ ...SHOT, line: { speaker: 'claire', text: 'Anything.' } }]),
+      ]);
+      expect(await run(llm)).toMatchObject({ ok: true, dialogueCheck: 'skipped' });
+    });
+
+    test('matching dialogue passes the check', async () => {
+      const { llm } = fakeLlm([VALID]);
+      expect(await run(llm, [], SCENE)).toMatchObject({ ok: true, dialogueCheck: 'ok' });
+    });
+
+    test('a shortened line goes back to the model with the first difference, then succeeds', async () => {
+      const { llm, calls } = fakeLlm([SHORTENED, VALID]);
+      const result = await run(llm, [], SCENE);
+
+      expect(result).toMatchObject({ ok: true, dialogueCheck: 'ok' });
+      expect(result.attempts[0].errors).toEqual([
+        'Dialogue differs from the scene starting at word 4 (claire): expected "to find out like this", got "(nothing)"',
+      ]);
+      expect(calls[1].at(-1)?.text).toContain('starting at word 4 (claire)');
+    });
   });
 });

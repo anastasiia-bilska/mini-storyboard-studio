@@ -76,6 +76,11 @@ export function SplitStatus({ scene, llmConfigured }: Props) {
   return (
     <Alert severity="success">
       {formatAttemptSummary(attempts)}
+      {scene.split.dialogueCheck === 'skipped' && (
+        <Typography variant="body2" sx={{ mt: 1 }}>
+          No NAME: line dialogue found — dialogue check skipped
+        </Typography>
+      )}
       {earlier(attempts.slice(0, -1))}
     </Alert>
   );
