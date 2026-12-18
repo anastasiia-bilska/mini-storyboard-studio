@@ -21,6 +21,14 @@ Add to `docs/backlog.md` from the previous session.
 - A classic screenplay format (Fountain / Final Draft) for checking dialogue is verbatim, or importing `.fdx` / `.fountain`: see ADR-017.
 - From the Codex design: shot reordering (16-reorder), the scene player (17, 19), the mobile view (10-narrow), a separate 429 screen (14), the bell and activity log, the "All / To review" filter, the light theme.
 
+## Split analytics: deliberately not done (ADR-033)
+
+- **Langfuse and tracing.** There is one user, and SQLite already keeps every attempt. Add when splits run on more than one machine, or the raw prompt and answer of a failed attempt are needed (they are not stored).
+- **An LLM judge.** It costs calls, and the judge itself has to be checked. Add when code checks are not enough, for example for "every action of the scene is in some shot".
+- **An eval gate in CI.** The free tier quota is small, and the repository becomes public (ADR-024). Add when more than one person changes the prompt.
+- **An analytics dashboard in the UI.** A terminal table is enough for now. Add when there is more than one user (see "Scale" below).
+- **Saving eval reports.** Two prompt versions are compared by copying the two tables. Add a JSON report when this is done often.
+
 ## Scale: 8,000 creatives per day
 
 ### Load estimate (assumptions, verify with measurements)

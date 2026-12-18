@@ -15,7 +15,8 @@
     "test": "vitest run",
     "typecheck": "tsc -p .",
     "test:e2e": "playwright test",
-    "smoke:llm": "tsx server/scripts/smoke-llm.ts",
+    "eval:llm": "tsx server/scripts/eval-llm.ts",
+    "stats": "tsx server/scripts/stats.ts",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check ."

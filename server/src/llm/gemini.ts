@@ -24,7 +24,7 @@ type GeminiBody = {
 };
 
 // `io: 'input'` keeps defaulted fields (extras) optional for the model.
-const RESPONSE_SCHEMA = z.toJSONSchema(LlmResponseSchema, { io: 'input' });
+export const RESPONSE_SCHEMA = z.toJSONSchema(LlmResponseSchema, { io: 'input' });
 
 export function createGeminiClient(opts: {
   apiKey: string;

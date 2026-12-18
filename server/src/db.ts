@@ -4,6 +4,7 @@ import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import {
   CHARACTERS,
+  type Attempt,
   type Character,
   type DialogueCheck,
   type LlmShot,
@@ -34,6 +35,16 @@ CREATE TABLE IF NOT EXISTS takes (
 );`;
 
 type Row = Record<string, unknown>;
+export type SplitSource = { model: string; promptVersion: string };
+export type SplitOutcome = {
+  status: 'done' | 'failed';
+  failure: string | null;
+  attempts: Attempt[];
+  model: string | null;
+  promptVersion: string | null;
+  shots: number;
+  editedShots: number;
+};
 export type TakePatch = Partial<
   Pick<Take, 'status' | 'imageUrl' | 'error' | 'startedAt' | 'finishedAt'>
 >;
@@ -86,6 +97,9 @@ export function openDb(path: string) {
   addColumn('scenes', 'title');
   // The shot's text a take was made from, as JSON {action, line}; null on takes made before it was kept.
   addColumn('takes', 'shot_text');
+  // Which model and prompt made the split, for stats (ADR-033); null on scenes split before it was kept.
+  addColumn('scenes', 'model');
+  addColumn('scenes', 'prompt_version');
 
   // Not re-entrant on purpose: a nested call would silently join the outer transaction.
   let open = false;
@@ -108,14 +122,37 @@ export function openDb(path: string) {
   const db = {
     tx,
 
-    createScene(text: string, now: number): string {
+    createScene(text: string, now: number, source?: SplitSource): string {
       const id = randomUUID();
       sql
         .prepare(
-          "INSERT INTO scenes (id, text, created_at, split_status) VALUES (?, ?, ?, 'running')",
+          "INSERT INTO scenes (id, text, created_at, split_status, model, prompt_version) VALUES (?, ?, ?, 'running', ?, ?)",
         )
-        .run(id, text, now);
+        .run(id, text, now, source?.model ?? null, source?.promptVersion ?? null);
       return id;
+    },
+
+    /** Every finished split with its model, prompt and how many of its shots were edited since (ADR-033). */
+    listSplitOutcomes(): SplitOutcome[] {
+      const rows = sql
+        .prepare(
+          `SELECT s.split_status AS status, s.split_failure AS failure, s.attempts, s.model,
+             s.prompt_version AS promptVersion, COUNT(sh.id) AS shots,
+             COUNT(CASE WHEN sh.version > 1 THEN 1 END) AS editedShots
+           FROM scenes s LEFT JOIN shots sh ON sh.scene_id = s.id
+           WHERE s.split_status != 'running'
+           GROUP BY s.id ORDER BY s.created_at, s.rowid`,
+        )
+        .all();
+      return rows.map((row) => ({
+        status: row.status as SplitOutcome['status'],
+        failure: (row.failure as string | null) ?? null,
+        attempts: JSON.parse(row.attempts as string),
+        model: (row.model as string | null) ?? null,
+        promptVersion: (row.promptVersion as string | null) ?? null,
+        shots: row.shots as number,
+        editedShots: row.editedShots as number,
+      }));
     },
 
     setSplit(sceneId: string, split: SplitRecord) {

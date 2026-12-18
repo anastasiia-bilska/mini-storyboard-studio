@@ -6,6 +6,8 @@ deciders: anastasiia-bilska
 
 # ADR-005: Vitest for logic, React Testing Library for drafts, and one Playwright E2E
 
+Partially superseded by [ADR-033](033-llm-split-stats-and-eval.md): the real LLM is run by `npm run eval:llm`, not `smoke:llm`.
+
 ## Context and Problem Statement
 
 Development follows TDD: each test is first run and fails precisely because the behavior is missing (Red), then comes the implementation (Green), then refactoring; for a regression, the bug is reproduced first. We need regression coverage of every decision without overengineering and without an arbitrary target like 100% coverage. The external LLM, time, and randomness (simulator 5–20 s, ~20% errors) must be controllable in automated tests. The budget is 6–8 hours.

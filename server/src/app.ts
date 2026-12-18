@@ -14,6 +14,7 @@ import {
 } from './board';
 import type { Db } from './db';
 import type { LlmClient } from './llm/gemini';
+import { PROMPT_VERSION } from './llm/prompt';
 import { splitScene } from './split';
 
 const SceneBody = z.object({
@@ -45,6 +46,8 @@ const NO_API_KEY = {
 export function buildApp(deps: {
   db: Db;
   llm: LlmClient | null;
+  /** Stored with every split for stats (ADR-033). */
+  model: string;
   generation: { enqueue(takeId: string): void };
   now?: () => number;
 }) {
@@ -126,7 +129,10 @@ export function buildApp(deps: {
     const body = parse(SceneBody, req.body);
     if ('error' in body) return res.code(400).send({ message: body.error });
     if (db.isSplitRunning()) return res.code(409).send(SPLIT_BUSY);
-    const sceneId = db.createScene(body.text, now());
+    const sceneId = db.createScene(body.text, now(), {
+      model: deps.model,
+      promptVersion: PROMPT_VERSION,
+    });
     runSplit(sceneId, body.text, llm);
     return res.code(202).send({ sceneId });
   });

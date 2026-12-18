@@ -46,13 +46,15 @@ npm run dev
 npm test                              # unit and component tests (Vitest)
 npx playwright install chromium       # once, before the first E2E run
 npm run test:e2e                      # the full path in a browser (Playwright); stop `npm run dev` first
-npm run smoke:llm                     # 5 real LLM runs on the assignment scene, needs a key
+npm run eval:llm                      # 6 eval scenes × 3 real LLM runs, needs a key
+npm run stats                         # split analytics from the app's database, no key
 npm run typecheck && npm run lint && npm run format:check
 ```
 
 - **E2E** starts its own server and client on ports 3101 and 5273 (Vite refuses a second dev server for the same folder, so a running `npm run dev` must be stopped first) with a fresh database `data/e2e.db` and `STUDIO_TEST_MODE=e2e`. In that mode the LLM is replaced by a fixed answer with 9 valid shots, generation takes 50–200 ms, and the first take of shots 2 and 5 fails. It follows the assignment's path: split, generate all, retry the two failures, approve all nine, reload.
 - **Vitest** has three projects (`shared`, `server`, `client`). The server tests use fake LLM and fake clock; the client tests cover polling and offline handling, split states, take and approval rules, and the editor.
-- **`smoke:llm`** prints one row per run: result, the attempt that produced valid shots, the issues the model had to fix (by rule), tokens and time. It exits with code 1 without a key, or when any run fails. It uses real quota, up to 15 requests.
+- **`eval:llm`** runs six scenes (the assignment scene, no dialogue, a long monologue, an unknown speaker, a time jump, parentheticals) three times each through the real split. Per scene it prints how many runs succeeded, how many on the first call, and the checks the validator does not make (for example: the setting changes after `LATER`, the waiter is in `extras`, a scene without dialogue gets no lines). Then it prints the same summary as `stats`. It uses real quota, up to 54 requests, paced to ~13 a minute; it exits with code 1 only without a key ([ADR-033](docs/adr/033-llm-split-stats-and-eval.md)).
+- **`stats`** reads `DB_PATH` and prints one row per model and prompt version: success and first-pass rates of the splits the model decided, mean attempts, infrastructure failures (failed call, restart) apart, issues by rule, tokens and seconds per split (p50/p95), and the share of shots Anya edited after the split. Every split stores its model and a hash of the prompt templates and the response schema, so a prompt change shows up as a new row. Splits from before this was stored are grouped as `before tracking`.
 
 ## Architecture
 
@@ -68,6 +70,7 @@ client/   React + Material UI, dark theme only
 
 - `db.ts` is the only module that talks to SQLite. Takes carry the shot version they were made for.
 - `shared/src/dialogue.ts` finds the `NAME: text` lines of a scene and compares them with the shots' lines after normalisation (case, apostrophes and punctuation ignored). The first difference is reported as `Dialogue differs from the scene starting at word N (speaker): expected "…", got "…"` and goes back to the model like any other issue. `(V.O.)`-style parentheticals after the name and `(quietly)`-style ones inside a line are ignored, and headings, transitions and captions such as `INT. X:`, `FADE IN:`, `CUT TO:`, `MOMENTS LATER:` or `SUPER:` are not speaker lines. A scene without such lines is split without this check, and so is one where a known character speaks in a format the parser cannot read (`Maya: Hi.`, `CLAIRE:Sit.`); the board says which reason it was. Other labels with a colon (`Time: 8pm`) are plain text and do not switch the check off. A speaker who is not in the database (for example `WAITER:`, or a caption the parser takes for a name, such as `LATER THAT NIGHT:`) does not block the split: the scene is split without the check and the board names that speaker ([ADR-028](docs/adr/028-unknown-speaker-warning.md)). A speech continued in a paragraph after a blank line is not part of the line, and a stage direction on the next line without a blank line before it is read as part of the speech (`MAYA: Then tell me.` + `She walks away.`); the model then cannot match the scene, so such a scene needs a blank line after the speech (ADR-017). Anya's manual edits are not checked against the scene.
+- `stats.ts` turns the stored splits into the `stats` and `eval:llm` summary (ADR-033); the eval scenes and their checks are in `server/scripts/eval-cases.ts`.
 - `split.ts` runs the correction loop; `llm/gemini.ts` is one `fetch` call with a 30 s timeout and a JSON schema generated from the same Zod schema that validates the answer. A failed call (timeout, network, HTTP error) is reported as such and is not retried.
 - `generation/` holds the three-slot FIFO pool. After a restart a split that was still running is marked failed, takes that were generating are marked failed ("Interrupted by server restart"), and queued takes resume in queue order.
 - `board.ts` builds the whole board snapshot and applies edit and approve rules inside one transaction, so the UI lock is only a hint.
@@ -88,9 +91,9 @@ client/   React + Material UI, dark theme only
 
 **Client** follows Feature-Sliced Design without `pages` and `processes` (layers `app`, `widgets`, `features`, `entities`, `shared`; a layer imports only lower layers, each slice exposes its `index.ts`, tests sit in the slice). `client/src/shared` is a layer of the client, not the `@studio/shared` package. The board is refreshed by polling every 1.5 s plus a refresh after each command; a failed poll shows a "No connection to the server" toast and polling goes on. An unexpected server error answers 500 with a generic message; the details go to the server log.
 
-## LLM smoke results
+## LLM eval results
 
-Not run yet: no API key was available while writing this. Run `npm run smoke:llm` and paste the table here.
+Not run yet: no API key was available while writing this. Run `npm run eval:llm` and paste the tables here.
 
 ## Not implemented
 
