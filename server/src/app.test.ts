@@ -96,6 +96,21 @@ describe('scenes', () => {
     expect(res.statusCode).toBe(400);
   });
 
+  test('a second scene while one is still splitting is a 409; nothing is created', async () => {
+    let open!: () => void;
+    gate = new Promise((r) => (open = r));
+    const a = app();
+    const post = () =>
+      a.inject({ method: 'POST', url: '/api/scenes', payload: { text: 'INT. ROOFTOP' } });
+    expect((await post()).statusCode).toBe(202);
+    const second = await post();
+    expect(second.statusCode).toBe(409);
+    expect(second.json()).toEqual({ message: 'A scene is still being split — wait for it' });
+    expect((await board(a)).scenes).toHaveLength(1);
+    open();
+    await settled(a);
+  });
+
   test('scene text over 20 000 characters is a 400', async () => {
     const text = 'x'.repeat(20_001);
     const res = await app().inject({ method: 'POST', url: '/api/scenes', payload: { text } });

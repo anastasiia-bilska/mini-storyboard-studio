@@ -1,7 +1,7 @@
 import Fastify from 'fastify';
 import { z } from 'zod';
 import { ShotSchema, type Attempt } from '@studio/shared';
-import { approve, editShot, getSnapshot, type Result } from './board';
+import { approve, editShot, getSnapshot, hasActiveTake, type Result } from './board';
 import type { Db } from './db';
 import type { LlmClient } from './llm/gemini';
 import { splitScene } from './split';
@@ -17,11 +17,12 @@ const EditBody = z.object({
 });
 const ApproveBody = z.object({ takeId: z.string() });
 
+// One split at a time: a double click or a second tab must not pay for the same tokens twice.
+const SPLIT_BUSY = { message: 'A scene is still being split — wait for it' };
 const NO_API_KEY = {
   code: 'NO_API_KEY',
   message: 'Add GEMINI_API_KEY to .env and restart the server',
 };
-const ACTIVE = new Set(['queued', 'generating']);
 
 export function buildApp(deps: {
   db: Db;
@@ -91,6 +92,7 @@ export function buildApp(deps: {
     if (!llm) return res.code(503).send(NO_API_KEY);
     const body = parse(SceneBody, req.body);
     if ('error' in body) return res.code(400).send({ message: body.error });
+    if (db.isSplitRunning()) return res.code(409).send(SPLIT_BUSY);
     const sceneId = db.createScene(body.text, now());
     runSplit(sceneId, body.text, llm);
     return res.code(202).send({ sceneId });
@@ -102,6 +104,7 @@ export function buildApp(deps: {
     if (!scene) return res.code(404).send({ message: 'Scene not found' });
     if (scene.split.status !== 'failed')
       return res.code(409).send({ message: 'Only a failed split can be tried again' });
+    if (db.isSplitRunning()) return res.code(409).send(SPLIT_BUSY);
     runSplit(scene.id, scene.text, llm);
     return res.code(202).send({ sceneId: scene.id });
   });
@@ -115,7 +118,7 @@ export function buildApp(deps: {
         const shot = db.getShot(shotId);
         if (!shot) return [];
         const takes = db.listTakes(shotId);
-        if (takes.some((t) => ACTIVE.has(t.status))) return [];
+        if (hasActiveTake(takes)) return [];
         // "Generate all" skips shots that already have a take of the current version (ADR-027).
         if (body.mode === 'all' && takes.some((t) => t.shotVersion === shot.version)) return [];
         return [db.insertTake(shotId, shot.version, now()).id];
