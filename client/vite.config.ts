@@ -7,9 +7,9 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react()],
     server: {
-      port: Number(env.CLIENT_PORT ?? 5173),
+      port: Number(env.CLIENT_PORT || 5173),
       strictPort: true,
-      proxy: { '/api': `http://localhost:${env.PORT ?? 3001}` },
+      proxy: { '/api': `http://localhost:${env.PORT || 3001}` },
     },
   };
 });
