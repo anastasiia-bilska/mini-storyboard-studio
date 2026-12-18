@@ -116,7 +116,8 @@ export function buildApp(deps: {
         if (!shot) return [];
         const takes = db.listTakes(shotId);
         if (takes.some((t) => ACTIVE.has(t.status))) return [];
-        if (body.mode === 'all' && takes.length > 0) return [];
+        // "Generate all" skips shots that already have a take of the current version (ADR-027).
+        if (body.mode === 'all' && takes.some((t) => t.shotVersion === shot.version)) return [];
         return [db.insertTake(shotId, shot.version, now()).id];
       }),
     );

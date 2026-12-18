@@ -147,6 +147,24 @@ describe('generation and edits', () => {
     expect((await board(a)).counts.queued).toBe(9);
   });
 
+  test('after an edit, Generate all queues the shot again', async () => {
+    const a = app();
+    const [shot] = (await splitScene(a)).shots;
+    const take = db.insertTake(shot.id, 1, 0);
+    db.setTakeStatus(take.id, { status: 'done', imageUrl: 'https://img' });
+    await a.inject({
+      method: 'PATCH',
+      url: `/api/shots/${shot.id}`,
+      payload: { baseVersion: 1, action: 'Changed', line: shot.line },
+    });
+    const res = await a.inject({
+      method: 'POST',
+      url: '/api/generate',
+      payload: { shotIds: [shot.id], mode: 'all' },
+    });
+    expect(res.json()).toEqual({ enqueued: 1 });
+  });
+
   test('editing a shot with a queued take is a 409', async () => {
     const a = app();
     const [shot] = (await splitScene(a)).shots;
