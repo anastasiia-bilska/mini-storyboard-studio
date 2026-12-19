@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Box, Collapse, Slide } from '@mui/material';
 
-// The stack of notifications at the bottom right, over the page: news never moves the board
-// (ADR-002 / design 08), and several can be shown at once, newest at the bottom.
-// Not at the top: there it covers the header buttons and the bell (ADR-032).
+// The stack of notifications at the top right, over the page: news never moves the board
+// (ADR-002 / design 08), and several can be shown at once, newest at the bottom of the stack.
+// While one is visible it covers the header buttons and the bell.
 export function Toasts({ children }: { children: ReactNode }) {
   return (
     <Box
       sx={{
         position: 'fixed',
-        bottom: 16,
+        top: 16,
         right: 16,
         // Under drawers and dialogs: the Activity panel and the scene preview are never covered.
         zIndex: (theme) => theme.zIndex.drawer - 1,
@@ -49,7 +49,10 @@ export function Toast({ onClose, autoHide, children }: ToastProps) {
   return (
     <Collapse in={open} appear timeout={350} onExited={() => onClose?.()}>
       <Slide in={open} appear direction="left" timeout={{ enter: 450, exit: 350 }}>
-        <Box sx={{ pb: 1 }}>{children(close)}</Box>
+        <Box sx={{ pb: 1 }}>
+          {/* The alert's tinted background is see-through; a solid card under it keeps it readable. */}
+          <Box sx={{ bgcolor: 'background.paper', borderRadius: 1 }}>{children(close)}</Box>
+        </Box>
       </Slide>
     </Collapse>
   );
