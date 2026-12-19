@@ -1,4 +1,4 @@
-// Prints split analytics from the app's database (ADR-033).
+// Prints split analytics from the app's database.
 // Usage: npm run stats  (reads DB_PATH from .env, default data/studio.db; spends no quota)
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';

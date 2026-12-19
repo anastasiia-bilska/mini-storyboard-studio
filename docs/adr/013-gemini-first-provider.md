@@ -29,7 +29,7 @@ The assignment suggests free keys: Gemini (AI Studio, no card), Groq, or OpenRou
 **Chosen option: 1**, because the key needs no card, and JSON mode reduces the share of format errors.
 
 - Model — candidate `gemini-3.5-flash-lite`; **not proven optimal**: check that the model and quotas are current before implementation; the model name is an environment variable.
-- The LLM client is a single function dependency (ADR-005), so it is swapped in tests, and a second provider can be added without changing the split service.
+- The LLM client is a single function dependency, so it is swapped in tests, and a second provider can be added without changing the split service.
 - No key: the app starts, saved data is available, and the split shows a clear explanation (ADR-007).
 - A second provider is required in the next iteration; the switching mechanism is not defined (backlog).
 

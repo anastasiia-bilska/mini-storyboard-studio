@@ -9,7 +9,7 @@ type Props = { board: BoardSnapshot; refresh: () => Promise<void> };
 
 export function BoardHeader({ board, refresh }: Props) {
   const { progress, counts } = board;
-  // Bulk actions never touch a shot Anya has started editing (ADR-004).
+  // Bulk actions never touch a shot Anya has started editing.
   const drafted = useDraftedShotIds();
   const shots = board.shots.filter((shot) => !drafted.has(shot.id));
 

@@ -10,6 +10,6 @@ test('the prompt asks for the optional fields and a new setting after a time jum
   expect(prompt).toMatch(/setting.*LATER/s);
 });
 
-test('the prompt version is a short hash of the prompt templates (ADR-033)', () => {
+test('the prompt version is a short hash of the prompt templates', () => {
   expect(PROMPT_VERSION).toMatch(/^[0-9a-f]{8}$/);
 });

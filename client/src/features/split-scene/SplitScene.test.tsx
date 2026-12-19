@@ -142,7 +142,7 @@ describe('SplitScene', () => {
   });
 });
 
-describe('SplitScene draft (ADR-004)', () => {
+describe('SplitScene draft', () => {
   test('the typed scene text is restored after a reload', () => {
     const first = render(<SplitScene board={board()} onSceneCreated={vi.fn()} refresh={vi.fn()} />);
 

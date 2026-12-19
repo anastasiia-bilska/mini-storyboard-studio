@@ -11,7 +11,7 @@ export const maxWords = (duration: number): number => Math.floor(duration * 2.5)
 export type IssueRule =
   'json' | 'schema' | 'duration' | 'characters' | 'words' | 'speaker' | 'dialogue';
 
-// Checked in this order; whatever matches none is a Zod issue, so the schema rule (ADR-033).
+// Checked in this order; whatever matches none is a Zod issue, so the schema rule.
 const RULE_PATTERNS: [IssueRule, RegExp][] = [
   ['json', /^Response is not valid JSON/],
   ['dialogue', /^Dialogue differs/],
@@ -21,7 +21,7 @@ const RULE_PATTERNS: [IssueRule, RegExp][] = [
   ['speaker', /is not in this shot's characters/],
 ];
 
-/** The rule a correction message sent to the model belongs to, for analytics (ADR-033). */
+/** The rule a correction message sent to the model belongs to, for analytics. */
 export function issueRule(error: string): IssueRule {
   const match = RULE_PATTERNS.find(([, pattern]) => pattern.test(error));
 

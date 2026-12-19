@@ -103,7 +103,7 @@ export function openDb(path: string) {
   addColumn('scenes', 'title');
   // The shot's text a take was made from, as JSON {action, line}; null on takes made before it was kept.
   addColumn('takes', 'shot_text');
-  // Which model and prompt made the split, for stats (ADR-033); null on scenes split before it was kept.
+  // Which model and prompt made the split, for stats; null on scenes split before it was kept.
   addColumn('scenes', 'model');
   addColumn('scenes', 'prompt_version');
 
@@ -144,7 +144,7 @@ export function openDb(path: string) {
       return id;
     },
 
-    /** Every finished split with its model, prompt and how many of its shots were edited since (ADR-033). */
+    /** Every finished split with its model, prompt and how many of its shots were edited since. */
     listSplitOutcomes(): SplitOutcome[] {
       const rows = sql
         .prepare(

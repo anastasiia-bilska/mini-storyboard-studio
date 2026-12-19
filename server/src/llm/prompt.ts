@@ -31,7 +31,7 @@ export const buildCorrectionPrompt = (errors: string[]) =>
 
 /**
  * Short hash of the prompt templates and the response schema the model gets, stored with every split so stats and evals can compare
- * prompt changes (ADR-033). Rendered with the seeded characters: a different character list is
+ * prompt changes. Rendered with the seeded characters: a different character list is
  * data, not a new prompt.
  */
 export const PROMPT_VERSION = createHash('sha256')

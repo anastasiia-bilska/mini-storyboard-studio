@@ -8,7 +8,7 @@ deciders: anastasiia-bilska
 
 Refines ADR-013 (Gemini as the first provider).
 
-Partially superseded by [ADR-033](033-llm-split-stats-and-eval.md): `npm run eval:llm` (six scenes, three runs each) replaces `smoke:llm`.
+`npm run eval:llm` (six scenes, three runs each) replaces `smoke:llm`.
 
 ## Context and Problem Statement
 

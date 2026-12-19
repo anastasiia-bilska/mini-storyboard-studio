@@ -50,7 +50,7 @@ const NO_API_KEY = {
 export function buildApp(deps: {
   db: Db;
   llm: LlmClient | null;
-  /** Stored with every split for stats (ADR-033). */
+  /** Stored with every split for stats. */
   model: string;
   generation: { enqueue(takeId: string): void };
   now?: () => number;

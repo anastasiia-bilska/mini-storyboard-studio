@@ -1,4 +1,4 @@
-// Split analytics (ADR-033): how often the model gets the shots right, what it gets wrong, what
+// Split analytics: how often the model gets the shots right, what it gets wrong, what
 // it costs and how much Anya edits afterwards. Pure: the rows come from db.listSplitOutcomes()
 // or from an eval run.
 import { VALIDATION_FAILED, issueRule, type IssueRule } from '@studio/shared';

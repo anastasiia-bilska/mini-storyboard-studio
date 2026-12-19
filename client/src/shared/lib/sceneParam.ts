@@ -1,4 +1,4 @@
-// The open scene lives in the URL as ?scene=<id>, so a reload opens the same scene (ADR-010).
+// The open scene lives in the URL as ?scene=<id>, so a reload opens the same scene.
 export const readSceneParam = (): string | null =>
   new URLSearchParams(window.location.search).get('scene');
 

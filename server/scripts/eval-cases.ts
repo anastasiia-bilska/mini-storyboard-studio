@@ -1,4 +1,4 @@
-// The eval set (ADR-033): scenes that each aim at one rule or one weak spot, with checks the
+// The eval set: scenes that each aim at one rule or one weak spot, with checks the
 // validator does not make. The validator already guarantees the hard rules (shape, duration,
 // characters, words, verbatim dialogue), so a check here looks for what passes it but is wrong.
 // Checks are code, not an LLM judge: the same shots always get the same verdict.
@@ -88,7 +88,7 @@ export const CHECKS = {
     },
 
   // The prompt does not ask for this yet ("keep every line word for word"): a first target for the
-  // improvement loop, not a model error (ADR-033).
+  // improvement loop, not a model error.
   noParentheticals: ((shots) => {
     const index = shots.findIndex((shot) => shot.line?.text.includes('('));
 

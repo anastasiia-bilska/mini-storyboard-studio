@@ -30,7 +30,7 @@ ADR-011 chose the built-in `node:sqlite`, which needs Node ≥ 22.13, and set `e
 
 - `.npmrc` in the monorepo root: `engine-strict=true`.
 - `engines` (`>=22.13`) and `.nvmrc` (`24`) stay as per ADR-011. In the README, the section on running the app starts with the Node version requirement.
-- When checking the install in a clean folder (ADR-020, docs), we also check that Node 20 really gives a clear error.
+- When checking the install in a clean folder (docs), we also check that Node 20 really gives a clear error.
 
 ## Consequences
 
@@ -40,4 +40,4 @@ ADR-011 chose the built-in `node:sqlite`, which needs Node ≥ 22.13, and set `e
 
 ## More Information
 
-- ADR-011, ADR-020; the assignment, section "What to submit".
+- ADR-011; the assignment, section "What to submit".

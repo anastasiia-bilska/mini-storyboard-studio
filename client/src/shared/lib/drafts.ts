@@ -1,7 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import type { LlmShot } from '@studio/shared';
 
-// Drafts live in localStorage so a reload loses nothing (ADR-004). A draft exists only while it
+// Drafts live in localStorage so a reload loses nothing. A draft exists only while it
 // differs from the server's values; callers clear it when the values match again.
 // ponytail: abandoned drafts are never cleaned up; localStorage holds ~5 MB per origin
 // (≈ 5 000 drafts of ~1 KB). Add a TTL by `updatedAt` if that ever gets close.

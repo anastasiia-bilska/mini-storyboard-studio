@@ -31,7 +31,7 @@ export function SplitScene({ board, onSceneCreated, refresh }: Props) {
   const [error, setError] = useState<string | null>(null);
   const text = typed ?? scene?.text ?? '';
 
-  // The draft exists only while the text differs from what the server already has (ADR-004).
+  // The draft exists only while the text differs from what the server already has.
   function edit(value: string) {
     setTyped(value);
 

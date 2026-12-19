@@ -32,7 +32,7 @@ The assignment: statuses "waiting · generating · done · error"; "Generate aga
 
 - Status in the list: "Not started" (no takes) or the status of the latest take — `queued` / `generating` / `done` / `error`; there is no `cancelled`. Approval is shown separately.
 - A take stores `shot_version`. "Before edit" is not a status but a computed label: take version ≠ shot version.
-- "Generate new take" adds a take; finished old ones stay. "Generate all" queues only shots without takes — pressing it again does not duplicate. "Retry failed" — only shots whose latest take failed. Shots with unsaved drafts are skipped (ADR-004).
+- "Generate new take" adds a take; finished old ones stay. "Generate all" queues only shots without takes — pressing it again does not duplicate. "Retry failed" — only shots whose latest take failed. Shots with unsaved drafts are skipped.
 - Approval — only of a successful take of the current version; you can approve an older successful take of the current version if the new one failed. Approving another take replaces the previous approval; "Remove approval" removes it.
 - Saving actual changes: shot version + 1, the approval is reset — one transaction; with no actual changes nothing changes. Editing is not allowed while takes are active (ADR-003).
 - Progress at the top — the number of approved shots out of all.
@@ -45,4 +45,4 @@ The assignment: statuses "waiting · generating · done · error"; "Generate aga
 
 ## More Information
 
-- ADR-003, ADR-004, ADR-006, ADR-015.
+- ADR-003, ADR-006, ADR-015.

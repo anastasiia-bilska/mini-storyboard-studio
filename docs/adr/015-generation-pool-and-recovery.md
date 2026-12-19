@@ -17,7 +17,7 @@ The assignment: fake generation 5–20 s, ~20% errors, success is a 360×640 pla
 - The limit of three concurrent generations always holds.
 - An error in one job is isolated.
 - The queue and results survive a restart.
-- Deterministic tests (ADR-005).
+- Deterministic tests.
 
 ## Considered Options
 
@@ -34,7 +34,7 @@ The assignment: fake generation 5–20 s, ~20% errors, success is a 360×640 pla
 - The simulator is a function with `random` and `sleep` dependencies; URL `https://picsum.photos/seed/<id>/360/640`; an error is a `throw` that the pool catches and writes to the take.
 - After a restart: `queued` takes go back into the pool in queue order; `generating` → `error` "interrupted by restart"; an unfinished split → `failed`; finished takes and the approval are kept.
 - There is no take cancellation (ADR-003).
-- One queue for all scenes (ADR-010).
+- One queue for all scenes.
 
 ## Consequences
 
@@ -44,4 +44,4 @@ The assignment: fake generation 5–20 s, ~20% errors, success is a 360×640 pla
 
 ## More Information
 
-- ADR-003, ADR-010, ADR-011, `docs/backlog-additions.md` — "Scale".
+- ADR-003, ADR-011, `docs/backlog-additions.md` — "Scale".

@@ -18,7 +18,7 @@ export const hasActiveTake = (takes: Take[]): boolean =>
 export const shotStatus = (takes: Take[], version: number): ShotStatus =>
   takes.filter((take) => take.shotVersion === version).at(-1)?.status ?? 'not_started';
 
-/** "INT. ROOFTOP RESTAURANT — EVENING" → "Rooftop restaurant"; nothing usable → "Untitled scene · date" (ADR-010). */
+/** "INT. ROOFTOP RESTAURANT — EVENING" → "Rooftop restaurant"; nothing usable → "Untitled scene · date". */
 export function sceneTitle(text: string, createdAt: number): string {
   // A line ending in a colon is a transition (`FADE IN:`), never the heading.
   const first = text.split('\n').find((line) => line.trim() && !line.trim().endsWith(':')) ?? '';

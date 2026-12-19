@@ -1,4 +1,4 @@
-// The LLM eval (ADR-033): every scene of the eval set, several times, through the real split
+// The LLM eval: every scene of the eval set, several times, through the real split
 // (prompt, validator, correction loop). Prints a row per case and the same summary as `npm run
 // stats`, keyed by model and prompt version, so two prompts can be compared on the same scenes.
 // Usage: npm run eval:llm  (needs GEMINI_API_KEY in .env; costs real quota, up to 54 requests)

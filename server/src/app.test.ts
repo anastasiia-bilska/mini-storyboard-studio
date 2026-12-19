@@ -74,7 +74,7 @@ async function splitScene(server: ReturnType<typeof app>) {
 }
 
 describe('scenes', () => {
-  test('a split keeps its model and prompt version; outcomes count shots edited since (ADR-033)', async () => {
+  test('a split keeps its model and prompt version; outcomes count shots edited since', async () => {
     const server = app();
     const [firstShot] = (await splitScene(server)).shots;
 

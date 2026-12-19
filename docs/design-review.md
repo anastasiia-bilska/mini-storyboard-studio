@@ -25,8 +25,8 @@ One workspace with no long scrolling: on the left, the list of all shots with st
 | 14-provider-rate | 429 as separate text | If time allows |
 | 06-edit | Editing during generation, "Saving changes will cancel 2 pending generations" | **We change it** per ADR-003: while a shot has a queued/generating take, "Edit" is unavailable with a hint; remove the cancellation warning |
 | 08-offline | "Reconnecting…", Reconnect button | **We change it** per ADR-002: when polling fails, a banner "No connection to the server, retrying…" with no button; drafts stay |
-| 16-reorder | Drag and drop and Move up/down | **Built**: ADR-029 |
-| 17-preview, 19-preview-gap | Scene player (Play/Pause, scrub, "Preview from here") | **Built**: ADR-030 |
+| 16-reorder | Drag and drop and Move up/down | **Built** |
+| 17-preview, 19-preview-gap | Scene player (Play/Pause, scrub, "Preview from here") | **Built** |
 | 18-projects | Project catalog | **We build it minimally** as a "Scenes" switcher: a list of scenes with progress + "New scene", the scene in the URL. Search, pagination, deletion go to the backlog |
 | 10-narrow, 11-laptop | 390 px with a Drawer, 1280 px | Mobile is **deferred**; the target is widths from 1280 px |
 | 20-light | Light theme | **We don't build it**: dark only |

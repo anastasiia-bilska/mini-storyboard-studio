@@ -1,5 +1,5 @@
 // Records the scene as a video in the browser: each shot's frame is drawn on a 9:16 canvas for its
-// duration and the canvas is recorded with MediaRecorder. No server, no new dependency (ADR-030).
+// duration and the canvas is recorded with MediaRecorder. No server, no new dependency.
 // ponytail: records in real time (a 40 s scene takes 40 s) and a background tab may stretch the
 // timing; a server-side ffmpeg render is the upgrade if exact or faster files are needed.
 

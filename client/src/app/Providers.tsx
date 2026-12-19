@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { CssBaseline, ThemeProvider, alpha, createTheme } from '@mui/material';
 
-// Dark theme only, no switcher (ADR-009).
+// Dark theme only, no switcher.
 const theme = createTheme({
   // The page is darker than the panels, so the list and the shot panel read as separate blocks.
   palette: { mode: 'dark', background: { default: '#0b0b0b', paper: '#1a1a1a' } },

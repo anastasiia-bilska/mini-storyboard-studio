@@ -8,7 +8,7 @@ deciders: anastasiia-bilska
 
 ## Context and Problem Statement
 
-The client is one page of about 12 components (ADR-008): header, shot list, shot panel, takes, editor, scene input. The requirement: the frontend is modular, and each test lives in the module it belongs to. The plan described a flat `client/src/components/`, which does not meet this requirement.
+The client is one page of about 12 components: header, shot list, shot panel, takes, editor, scene input. The requirement: the frontend is modular, and each test lives in the module it belongs to. The plan described a flat `client/src/components/`, which does not meet this requirement.
 
 ## Decision Drivers
 
@@ -44,4 +44,4 @@ The client is one page of about 12 components (ADR-008): header, shot list, shot
 
 ## More Information
 
-- ADR-005, ADR-008; Feature-Sliced Design, https://feature-sliced.design.
+- Feature-Sliced Design, https://feature-sliced.design.

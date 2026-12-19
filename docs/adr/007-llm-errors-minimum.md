@@ -30,7 +30,7 @@ The assignment: if the response is still bad after two corrections — "show Any
 - UI: "AI is correcting the response · attempt N of 3" during the loop; "Validation failed · attempt 3 of 3" + a list of errors per shot; invalid shots don't reach the board.
 - Any LLM call failure (network, 429, timeout, provider response) — one message with the cause as is and a "Try again" button; no auto-retries.
 - Missing key — a separate explanation, before the call, of what to put in `.env`; the app starts and saved data is available. Secrets are never shown.
-- The scene text stays (ADR-004).
+- The scene text stays.
 
 ## Consequences
 

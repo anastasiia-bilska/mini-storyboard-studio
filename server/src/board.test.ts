@@ -227,7 +227,7 @@ describe('getSnapshot', () => {
   });
 });
 
-describe('scene list (ADR-010)', () => {
+describe('scene list', () => {
   const titles = (database: Db) =>
     getSnapshot(database, null, true).scenes.map((scene) => scene.title);
 

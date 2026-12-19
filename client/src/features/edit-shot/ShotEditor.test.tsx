@@ -141,7 +141,7 @@ describe('ShotEditor', () => {
   });
 });
 
-describe('ShotEditor drafts (ADR-004)', () => {
+describe('ShotEditor drafts', () => {
   const stored = () => readShotDraft('s1');
   const discard = () => screen.getByRole('button', { name: 'Discard draft' });
 

@@ -21,7 +21,7 @@ type Props = {
 };
 
 // The fields start from the local draft, if any, and every change is mirrored to localStorage
-// (ADR-004). Polls never touch them (ADR-002).
+// Polls never touch them (ADR-002).
 function saveHint(locked: boolean, dirty: boolean) {
   if (locked) return 'Editing is available after generation finishes';
   if (dirty) return 'Save the new text; the next takes use it';

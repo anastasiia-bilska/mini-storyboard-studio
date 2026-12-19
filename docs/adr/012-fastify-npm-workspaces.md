@@ -42,4 +42,4 @@ The assignment: TypeScript, React + Vite, Node.js with Fastify or Express, start
 
 ## More Information
 
-- ADR-005 (tests), ADR-006 (shot contract), ADR-011 (`db.ts`).
+- ADR-006 (shot contract), ADR-011 (`db.ts`).

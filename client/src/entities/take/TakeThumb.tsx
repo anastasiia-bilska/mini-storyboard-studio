@@ -2,7 +2,7 @@ import { Box, Skeleton } from '@mui/material';
 import type { ShotView } from '@studio/shared';
 import { pickViewingTake } from './pickViewingTake';
 
-// Fixed 9:16 slot (ADR-008): approved take, else latest finished, else a placeholder tinted by status.
+// Fixed 9:16 slot: approved take, else latest finished, else a placeholder tinted by status.
 // No text inside: the row already says the status in words.
 export function TakeThumb({ shot }: { shot: ShotView }) {
   const take = pickViewingTake(shot);
